@@ -48,7 +48,9 @@ from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, ACCENT,
 )
-from core.api_client import fetch_materials, fetch_bearings, fetch_gearboxes
+from core.api_client import (
+    fetch_materials, fetch_bearings, fetch_gearboxes, fetch_motors,
+)
 
 # ── Default payload — mirrors theme.DEFAULT_PAYLOAD ──────────────────────
 _DEFAULTS: dict[str, Any] = {
@@ -449,20 +451,44 @@ class InputSidebarPanel(QWidget):
         self._gbx = QComboBox()
         self._gbx.setFixedHeight(26)
         self._gbx.addItem(_DEFAULTS["gbx"])
+        # Motor — optional; blank means "size only, no drive-train check".
+        self._motor = QComboBox()
+        self._motor.setFixedHeight(26)
+        self._motor.addItem("(auto / none)", "")
+        # Drive configuration and belt ratio.
+        self._drive_cfg = _combo(
+            [("Gearmotor", "gearmotor"),
+             ("Direct-mount", "direct"),
+             ("Belt-driven", "belt")],
+            "gearmotor",
+        )
+        self._belt_ratio = _dspin(1.0, 10.0, 0.5, 2.0, decimals=2)
+        self._supply_hz = _combo([("50 Hz", "50"), ("60 Hz", "60")], "50")
         self._duty    = _spin(1, 24, _DEFAULTS["duty"])
         self._hangers = _spin(0, 20, _DEFAULTS["hangers"])
         self._hangers.setSpecialValueText("Auto")
         self._bload = _dspin(0.0, 500.0, 0.5, _DEFAULTS["bload"], decimals=2)
         self._bload.setSpecialValueText("Auto")
         self._temp_c = _dspin(-20.0, 800.0, 5.0, _DEFAULTS["temp_c"], decimals=1)
+        # Tip-speed limit — 0 means "use material suggestion"; shown as Auto.
+        self._vtip = _dspin(0.0, 10.0, 0.05, 0.0, decimals=2)
+        self._vtip.setSpecialValueText("Auto/mat")
 
         sec_e.add_row(_row("Bearing",   self._brg))
         sec_e.add_row(_row("Gearbox",   self._gbx))
+        sec_e.add_row(_row("Motor",     self._motor))
+        sec_e.add_row(_row("Drive",     self._drive_cfg))
+        sec_e.add_row(_row("Belt ratio", self._belt_ratio))
+        sec_e.add_row(_row("Supply",    self._supply_hz))
+        sec_e.add_row(_row("Tip limit", self._vtip, "m/s"))
         sec_e.add_row(_row("Duty",      self._duty,  "h/day"))
         sec_e.add_row(_row("Hangers",   self._hangers))
         sec_e.add_row(_row("Brg load",  self._bload, "kN"))
         sec_e.add_row(_row("Temp",      self._temp_c, "°C"))
         body_layout.addWidget(sec_e)
+        # Belt ratio only applies to the belt config; disable it otherwise.
+        self._drive_cfg.currentIndexChanged.connect(self._sync_belt_enabled)
+        self._sync_belt_enabled()
 
         # ── F · Advanced (VECTRIX™ extras beyond the original TSX panel) ──
         sec_f = CollapsibleSection("F · Advanced", expanded=False)
@@ -523,6 +549,7 @@ class InputSidebarPanel(QWidget):
             self._sallow, self._pod, self._pwall,
             self._ft, self._wa, self._temp_c,
             self._bload, self._lam,
+            self._belt_ratio, self._vtip,
         ]
         for w in spin_widgets:
             w.valueChanged.connect(self._debounce.start)
@@ -535,6 +562,7 @@ class InputSidebarPanel(QWidget):
             self._type, self._mat, self._shaft_mode,
             self._shtype, self._sup, self._brg,
             self._gbx, self._std_combo,
+            self._motor, self._drive_cfg, self._supply_hz,
         ]
         for w in combo_widgets:
             w.currentIndexChanged.connect(self._debounce.start)
@@ -612,6 +640,20 @@ class InputSidebarPanel(QWidget):
             idx = self._gbx.findText(current)
             if idx >= 0:
                 self._gbx.setCurrentIndex(idx)
+
+        # Motors — optional drive-train component. Keep the "(auto / none)"
+        # first entry so a design can be sized without a drive-train check.
+        mot_result = fetch_motors()
+        if not mot_result.get("error"):
+            items = mot_result.get("items", [])
+            current = self._motor.currentData()
+            self._motor.clear()
+            self._motor.addItem("(auto / none)", "")
+            for m in items:
+                self._motor.addItem(m.get("model", ""), m.get("model", ""))
+            idx = self._motor.findData(current)
+            if idx >= 0:
+                self._motor.setCurrentIndex(idx)
 
     def set_payload(self, payload: dict) -> None:
         """
@@ -746,12 +788,23 @@ class InputSidebarPanel(QWidget):
             "gbx":              self._gbx.currentText(),
             "bload":            bload_raw if bload_raw > 0 else None,
             "hangers":          han_raw   if han_raw   > 0 else None,
+            # Drive train
+            "motor":            (self._motor.currentData() or None),
+            "drive_config":     self._drive_cfg.currentData(),
+            "belt_ratio":       self._belt_ratio.value(),
+            "supply_hz":        int(self._supply_hz.currentData()),
+            "v_tip_limit":      (self._vtip.value() if self._vtip.value() > 0 else None),
             # G
             "lam_factor":       self._lam.value(),
             "contAFact":        self._cont_a.isChecked(),
             "use_fill_coupling": self._fill_cp.isChecked(),
         }
         return payload
+
+    def _sync_belt_enabled(self) -> None:
+        """Belt ratio only applies to the belt drive config."""
+        is_belt = self._drive_cfg.currentData() == "belt"
+        self._belt_ratio.setEnabled(is_belt)
 
     # ── Internal ──────────────────────────────────────────────────────────
 

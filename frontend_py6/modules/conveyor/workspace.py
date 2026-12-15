@@ -65,6 +65,7 @@ from .status_panel import StatusPanel
 from .optimizer_panel import AutoOptimizerPanel
 from .equipment_tree import EquipmentTree
 from .stub_shaft_panel import StubShaftPanel
+from .drive_panel import DrivePanel
 from .detail_panels import (
     ChecksPanel, WearPanel, StructuralPanel, MaterialsPanel,
 )
@@ -154,6 +155,7 @@ class ConveyorWorkspace(ModuleWorkspace):
         self._structural_panel: Optional[StructuralPanel] = None
         self._materials_panel: Optional[MaterialsPanel] = None
         self._stub_panel: Optional[StubShaftPanel] = None
+        self._drive_panel: Optional[DrivePanel] = None
 
         for t in CALC_TABS:
             if t["id"] == "design":
@@ -187,6 +189,10 @@ class ConveyorWorkspace(ModuleWorkspace):
                 stub = StubShaftPanel()
                 self._stub_panel = stub
                 self._tab_stack.addWidget(stub)
+            elif t["id"] == "drive":
+                drive = DrivePanel()
+                self._drive_panel = drive
+                self._tab_stack.addWidget(drive)
             elif t["id"] == "materials":
                 materials = MaterialsPanel()
                 self._materials_panel = materials
@@ -286,6 +292,8 @@ class ConveyorWorkspace(ModuleWorkspace):
         self._equipment.set_data(results, payload)
         if self._stub_panel is not None:
             self._stub_panel.set_data(results, payload)
+        if self._drive_panel is not None:
+            self._drive_panel.set_data(results, payload)
 
         # Detail tabs read the same design result. Stash D so the structural
         # panel can compute the .tsx's recommended-bearing string, which is a
