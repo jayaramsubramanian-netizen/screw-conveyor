@@ -312,11 +312,21 @@ def get_material(name: str, db: Session = Depends(get_db)):
 
 @router.post("/materials", response_model=MaterialOut, tags=["Database"])
 def create_material(payload: dict, db: Session = Depends(get_db)):
-    """Create a custom material."""
+    """
+    Create a custom material (e.g. copy an existing one and change values).
+
+    The payload may be a full row copied from a GET (including id/custom);
+    filter to real columns and drop id so the copy inserts as a new row.
+    This is what makes the "copy an existing material, change the values"
+    workflow work.
+    """
     existing = db.query(Material).filter(Material.name == payload.get("name")).first()
     if existing:
         raise HTTPException(409, f"Material '{payload['name']}' already exists")
-    m = Material(**payload, custom=True)
+    cols = {c.name for c in Material.__table__.columns}
+    clean = {k: v for k, v in payload.items()
+             if k in cols and k not in ("id", "custom")}
+    m = Material(**clean, custom=True)
     db.add(m); db.commit(); db.refresh(m)
     return m
 
