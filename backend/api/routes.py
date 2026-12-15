@@ -75,6 +75,43 @@ def get_gbx(model: str, db: Session) -> dict:
     return {k: getattr(g, k) for k in ["model","Tn","Pkw","type","eta","ratio_min","ratio_max"]}
 
 
+# Synchronous speeds (rpm) by pole count, 50/60 Hz, less typical slip.
+_SYNC_RPM = {2: (2900, 3480), 4: (1450, 1740), 6: (960, 1160), 8: (720, 870)}
+
+
+def get_motor(model: Optional[str], db: Session) -> Optional[dict]:
+    """
+    Motor record for drive-train analysis, or None if no motor selected.
+
+    Maps ORM columns to the names the engine's drive_train() expects, and
+    fills any gaps with standard IEC-derived defaults so every motor is
+    usable even when the catalogue row is sparse:
+      rpm50/rpm60   from pole count if the stored speed is missing
+      tq_start_pct  200% (standard IE3 breakaway) if missing
+      tq_max_pct    270% (standard pull-out) if missing
+    """
+    if not model:
+        return None
+    m = db.query(Motor).filter(Motor.model == model).first()
+    if not m:
+        return None
+    poles = getattr(m, "poles", 4) or 4
+    sync50, sync60 = _SYNC_RPM.get(poles, (1450, 1740))
+    rpm50 = getattr(m, "rpm_50hz", None) or sync50
+    rpm60 = getattr(m, "rpm_60hz", None) or (rpm50 * 1.2)
+    return {
+        "model": m.model,
+        "kW": getattr(m, "Pkw", None),
+        "poles": poles,
+        "rpm50": rpm50,
+        "rpm60": rpm60,
+        "tq_rated": getattr(m, "tq_rated", None),
+        "tq_start_pct": getattr(m, "tq_start_pct", None) or 200.0,
+        "tq_max_pct": getattr(m, "tq_max_pct", None) or 270.0,
+        "eta100": getattr(m, "efficiency", None),
+    }
+
+
 # ═══════════════════════════════════════════════════════════════════
 # HEALTH
 # ═══════════════════════════════════════════════════════════════════
@@ -102,6 +139,8 @@ def calculate(payload: EngineInput, db: Session = Depends(get_db)):
     brg = get_brg(payload.brg, db)
     gbx = get_gbx(payload.gbx, db)
     inp = payload.model_dump()
+    # Inject the full motor record so the engine can analyse the drive train.
+    inp["_motor_rec"] = get_motor(payload.motor, db)
 
     result = calc_engine(inp, mat, brg, gbx, lam_factor=payload.lam_factor, db=db)
 

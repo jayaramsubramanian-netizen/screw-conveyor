@@ -34,6 +34,11 @@ def seed(force: bool = False):
         ("gearboxes",  "custom", "BOOLEAN"),
         ("motors",     "custom", "BOOLEAN"),
         ("drives",     "custom", "BOOLEAN"),
+        # Drive-train analysis needs these motor columns (added later).
+        ("motors",     "rpm_60hz",     "FLOAT"),
+        ("motors",     "tq_rated",     "FLOAT"),
+        ("motors",     "tq_start_pct", "FLOAT"),
+        ("motors",     "tq_max_pct",   "FLOAT"),
     ]:
         try:
             cols = [c["name"] for c in inspector.get_columns(table_name)]
@@ -156,17 +161,24 @@ def seed(force: bool = False):
         mdl = m.get("model") or m.get("frame") or f"MOT-{new_mot}"
         if mdl in existing_mot:
             continue
+        # The JSON export uses kW / rpm50 / rpm60 / eta100 / tq_* — map those
+        # to the ORM columns (previous mapping read Pkw/rpm_50hz/eff, which do
+        # not exist in the export, so every motor seeded as None).
         db.add(Motor(
-            model      = mdl,
-            frame      = m.get("frame"),
-            Pkw        = m.get("Pkw") or m.get("Pkw_nom"),
-            poles      = m.get("poles", 4),
-            rpm_50hz   = m.get("rpm_50hz") or m.get("rpm"),
-            efficiency = m.get("efficiency") or m.get("eff"),
-            ie_class   = m.get("ie_class"),
-            ip         = m.get("ip"),
-            mass_kg    = m.get("mass_kg"),
-            note       = m.get("note", ""),
+            model       = mdl,
+            frame       = m.get("frame") or m.get("frame_iec"),
+            Pkw         = m.get("kW") or m.get("Pkw") or m.get("Pkw_nom"),
+            poles       = m.get("poles", 4),
+            rpm_50hz    = m.get("rpm50") or m.get("rpm_50hz") or m.get("rpm"),
+            rpm_60hz    = m.get("rpm60") or m.get("rpm_60hz"),
+            efficiency  = m.get("eta100") or m.get("efficiency") or m.get("eff"),
+            tq_rated    = m.get("tq_rated"),
+            tq_start_pct = m.get("tq_start_pct"),
+            tq_max_pct  = m.get("tq_max_pct"),
+            ie_class    = m.get("ie_class"),
+            ip          = m.get("ip"),
+            mass_kg     = m.get("mass_kg"),
+            note        = m.get("note", ""),
         ))
         new_mot += 1
     print(f"  Added {new_mot} new motors")

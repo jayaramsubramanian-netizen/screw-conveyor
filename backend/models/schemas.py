@@ -59,6 +59,14 @@ class EngineInput(BaseModel):
     # customer requirement (e.g. 0.75 m/s for coal fines).
     v_tip_limit:    Optional[float] = None
 
+    # Drive train. motor is a model name looked up in the Motor table;
+    # drive_config is "gearmotor" | "direct" | "belt"; belt_ratio applies
+    # only to the belt config; supply_hz picks motor rpm (50/60 Hz).
+    motor:          Optional[str]   = None
+    drive_config:   str             = "gearmotor"
+    belt_ratio:     float           = 1.0
+    supply_hz:      int             = 50
+
     # Misc
     contAFact:      bool  = False
 

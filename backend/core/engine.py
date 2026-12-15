@@ -305,6 +305,116 @@ def gearbox_service_factor(mat: dict, hours_per_day: int = 8) -> float:
     return sf
 
 
+# ── DRIVE TRAIN ────────────────────────────────────────────────────
+def drive_train(
+    motor: dict,
+    gbx: dict,
+    screw_N: float,
+    Ts_Nm: float,
+    Tr_Nm: float,
+    Ps_kW: float,
+    D_m: float,
+    v_tip_limit: Optional[float] = None,
+    config: str = "gearmotor",
+    belt_ratio: float = 1.0,
+    hz: int = 50,
+    service_factor: float = 1.25,
+) -> dict:
+    """
+    Motor → (belt) → gearbox → screw compatibility analysis.
+
+    config: "gearmotor" or "direct" (motor rigid to gearbox input, belt 1:1)
+            or "belt" (vee-belt stage between motor and gearbox).
+
+    The reduction chain is:
+        motor_rpm → [belt_ratio] → gearbox_input → [gearbox ratio] → screw_N
+    The TOTAL required reduction is motor_rpm / screw_N. With a belt stage
+    taking belt_ratio of it, the gearbox must supply the remainder, and that
+    remainder must lie within the gearbox's ratio_min..ratio_max.
+
+    Checks (all must pass for drive_ok):
+      ratio_fit    gearbox can produce the required reduction
+      power_ok     motor rated kW ≥ required shaft power × service factor
+      start_ok     motor breakaway torque (at its shaft) ≥ startup torque
+                   reflected back through the drive
+      gbx_torque   gearbox rated torque ≥ startup torque (screw side)
+      tip_ok       the delivered screw speed keeps tip speed within limit
+
+    Also reports the ACTUAL delivered screw rpm and tip speed for the chosen
+    components — closing the loop from motor selection back to the duty.
+    """
+    out: dict = {"config": config}
+
+    motor_rpm = float(motor.get("rpm60" if hz == 60 else "rpm50", 0) or 0)
+    motor_kw = float(motor.get("kW", 0) or 0)
+    tq_start_pct = float(motor.get("tq_start_pct", 150) or 150)
+    motor_tq_rated = (9550.0 * motor_kw / motor_rpm) if motor_rpm > 0 else 0.0
+    motor_tq_start = motor_tq_rated * tq_start_pct / 100.0
+
+    belt_ratio = max(belt_ratio, 1e-6) if config == "belt" else 1.0
+    belt_eff = 0.95 if config == "belt" else 1.0   # vee-belt loss
+
+    # Required total reduction and the part the gearbox must cover.
+    total_reduction = motor_rpm / screw_N if screw_N > 0 else 0.0
+    gbx_reduction_req = total_reduction / belt_ratio if belt_ratio > 0 else 0.0
+
+    r_min = float(gbx.get("ratio_min", 1) or 1)
+    r_max = float(gbx.get("ratio_max", 10000) or 10000)
+    ratio_fit = r_min <= gbx_reduction_req <= r_max
+    # Clamp to an achievable gearbox ratio to compute the DELIVERED speed.
+    gbx_ratio_used = min(max(gbx_reduction_req, r_min), r_max)
+    delivered_N = motor_rpm / (belt_ratio * gbx_ratio_used) if gbx_ratio_used > 0 else 0.0
+    delivered_v_tip = math.pi * D_m * delivered_N / 60.0
+
+    # Power: motor must cover shaft power × SF, through the drive efficiency.
+    gbx_eta = float(gbx.get("eta", 90) or 90) / 100.0
+    drive_eta = gbx_eta * belt_eff
+    power_req_motor = (Ps_kW * service_factor) / max(drive_eta, 0.1)
+    power_ok = motor_kw >= power_req_motor - 1e-6
+
+    # Startup torque reflected to the motor shaft (divide by total reduction
+    # and drive efficiency; the motor sees the screw torque reduced by the
+    # ratio but must overcome drive losses to deliver it).
+    start_tq_at_motor = (Ts_Nm / max(total_reduction, 1e-6)) / max(drive_eta, 0.1)
+    start_ok = motor_tq_start >= start_tq_at_motor - 1e-6
+
+    # Gearbox rated torque vs startup (screw side).
+    Tn = float(gbx.get("Tn", 0) or 0)
+    Tn_derated = Tn / max(service_factor, 1e-6)
+    gbx_torque_ok = Ts_Nm <= Tn_derated + 1e-6
+
+    tip_ok = (v_tip_limit is None) or (delivered_v_tip <= v_tip_limit + 1e-9)
+
+    drive_ok = ratio_fit and power_ok and start_ok and gbx_torque_ok and tip_ok
+
+    out.update({
+        "motor_model": motor.get("model"), "motor_kW": motor_kw,
+        "motor_rpm": motor_rpm, "hz": hz,
+        "motor_tq_rated_Nm": round(motor_tq_rated, 1),
+        "motor_tq_start_Nm": round(motor_tq_start, 1),
+        "gbx_model": gbx.get("model"), "gbx_type": gbx.get("type"),
+        "belt_ratio": round(belt_ratio, 3),
+        "total_reduction_req": round(total_reduction, 2),
+        "gbx_reduction_req": round(gbx_reduction_req, 2),
+        "gbx_ratio_range": [r_min, r_max],
+        "gbx_ratio_used": round(gbx_ratio_used, 2),
+        "delivered_N": round(delivered_N, 2),
+        "delivered_v_tip": round(delivered_v_tip, 3),
+        "screw_N_target": screw_N,
+        "power_req_motor_kW": round(power_req_motor, 3),
+        "start_tq_at_motor_Nm": round(start_tq_at_motor, 2),
+        "Tn_derated_Nm": round(Tn_derated),
+        # individual checks
+        "ratio_fit": ratio_fit,
+        "power_ok": power_ok,
+        "start_ok": start_ok,
+        "gbx_torque_ok": gbx_torque_ok,
+        "tip_ok": tip_ok,
+        "drive_ok": drive_ok,
+    })
+    return out
+
+
 # ── WEAR MODEL ─────────────────────────────────────────────────────
 def wear_rate(mat: dict, fill_actual: float, D: float, N: float, temp_c: float = 20) -> dict:
     v_tip = math.pi * D * N / 60
@@ -872,6 +982,22 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     Tn_derated  = round(Tn_gbx / agma_sf)
     gbx_ok      = Ts <= Tn_derated
 
+    # ── Drive train (motor → belt → gearbox → screw) ─────────────
+    # Optional: only analysed when a motor is supplied. Checks that the
+    # selected motor + gearbox + drive config can actually deliver the screw
+    # speed and torque, and reports the DELIVERED rpm / tip speed.
+    drive = None
+    _motor_rec = inp.get("_motor_rec")   # full motor dict, injected by route
+    if _motor_rec:
+        drive = drive_train(
+            _motor_rec, gbx, screw_N=N, Ts_Nm=Ts, Tr_Nm=Tr, Ps_kW=Ps,
+            D_m=D, v_tip_limit=v_tip_limit,
+            config=inp.get("drive_config", "gearmotor"),
+            belt_ratio=float(inp.get("belt_ratio", 1.0) or 1.0),
+            hz=int(inp.get("supply_hz", 50) or 50),
+            service_factor=agma_sf,
+        )
+
     # ── Wear ─────────────────────────────────────────────────────
     wr = wear_rate(mat, fill_actual, D, N, temp_c)
     thick_mm = (inp.get("ft", 0.008) - inp.get("wa", 0.003)) * 1000
@@ -973,6 +1099,7 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "pOk": Pt <= gbx.get("Pkw", 999),
             "agma_sf": agma_sf,
         },
+        "drive": drive,
         "eff": {
             "fill_pct": fill_pct, "cap_util": cap_util,
             "kWh_t": kWh_t,

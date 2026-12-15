@@ -87,7 +87,11 @@ class Motor(Base):
     Pkw         = Column(Float)
     poles       = Column(Integer)
     rpm_50hz    = Column(Float)
+    rpm_60hz    = Column(Float)      # 60 Hz synchronous-slip speed
     efficiency  = Column(Float)
+    tq_rated    = Column(Float)      # rated torque, Nm
+    tq_start_pct = Column(Float)     # breakaway torque, % of rated
+    tq_max_pct  = Column(Float)      # pull-out torque, % of rated
     ie_class    = Column(String(5))
     ip          = Column(String(10))
     mass_kg     = Column(Float)
