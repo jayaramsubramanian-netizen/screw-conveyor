@@ -103,7 +103,7 @@ def calculate(payload: EngineInput, db: Session = Depends(get_db)):
     gbx = get_gbx(payload.gbx, db)
     inp = payload.model_dump()
 
-    result = calc_engine(inp, mat, brg, gbx, lam_factor=payload.lam_factor)
+    result = calc_engine(inp, mat, brg, gbx, lam_factor=payload.lam_factor, db=db)
 
     # Add computed mat properties for display (not raw DB fields)
     result["mat_props"] = {

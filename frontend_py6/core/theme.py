@@ -91,6 +91,21 @@ BRAND_RED = "#b5362f"       # VECTRIX platform icon background
 
 STATUS_COLOR = {"ok": SUCCESS, "warn": WARNING, "fail": DANGER, "none": NONE_C}
 
+
+def rgba(hex_color: str, alpha: float) -> str:
+    """
+    'rgba(r, g, b, a)' from a '#rrggbb' colour and 0..1 alpha.
+
+    Qt stylesheets do NOT reliably parse 8-digit '#rrggbbaa' hex — it
+    misreads the bytes (e.g. '#e0525214' renders as an olive colour, not
+    8%-alpha red). Any translucent fill must use this helper, never a
+    concatenated alpha suffix.
+    """
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    a = max(0.0, min(1.0, alpha))
+    return f"rgba({r}, {g}, {b}, {a:.3f})"
+
 # ── Page metadata — mirrors App.tsx PAGE_META ─────────────────────────────
 PAGE_META = {
     "calc":      {"icon": "🔩", "label": "Screw Conveyor",    "group": "conveyor"},
@@ -121,6 +136,7 @@ CALC_TABS = [
     {"id": "axial",      "label": "Axial Profile"},
     {"id": "wear",       "label": "Wear & Life"},
     {"id": "structural", "label": "Structural"},
+    {"id": "stub",       "label": "Stub Shaft"},
     {"id": "materials",  "label": "Materials"},
 ]
 

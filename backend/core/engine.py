@@ -473,6 +473,31 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     )
     P_eff = mp["P_eff"]
 
+    # ── Screw shaft displacement (capacity) ──────────────────────
+    # Material rides in the ANNULUS between the trough and the centre shaft,
+    # not the full bore. Capacity must use (π/4)(D² − d_shaft²), not
+    # (π/4)D². Previously the full bore was used, overstating capacity — the
+    # error grows with shaft size and is worst for large hollow pipe shafts.
+    #
+    # The shaft OD is known from the inputs for a manual shaft (pod). For an
+    # auto shaft the final OD isn't known until torque is computed (below),
+    # so a CEMA-style estimate of the coupling/pipe size as a fraction of
+    # screw diameter is used here; it is close to the auto-selected size for
+    # normal duties and keeps capacity from depending circularly on a torque
+    # value that itself depends on capacity.
+    _shaft_mode_cap = inp.get("shaft_mode", "auto")
+    if _shaft_mode_cap == "manual":
+        d_shaft_cap = max(0.0, float(inp.get("pod", 0) or 0) / 1000.0)
+    else:
+        # CEMA coupling/pipe OD ≈ 0.25·D for standard screws (the deflection
+        # block below uses the same 0.2·D order of magnitude for mass).
+        d_shaft_cap = 0.25 * D
+    # Never let the shaft swallow the bore; clamp to a sane maximum so a bad
+    # input can't drive the annulus to zero or negative.
+    d_shaft_cap = min(d_shaft_cap, 0.80 * D)
+    # Annulus-to-bore area ratio applied to every capacity term.
+    shaft_area_factor = max(0.0, 1.0 - (d_shaft_cap / D) ** 2) if D > 0 else 1.0
+
     # ── Pitch efficiency (CEMA) ──────────────────────────────────
     # Capacity is NOT linear in pitch beyond full pitch (P = D). Standard
     # pitch (P/D = 1.0) is the CEMA reference at 100% conveying efficiency.
@@ -510,7 +535,7 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     # Capacity — CEMA formula: Qt = (π/4)·D²·P·N·φ·60·ρ
     # η_L (loading efficiency) is a POWER correction, NOT a capacity reduction.
     # Removing η_L from capacity makes engine match HTML prototype exactly.
-    _zBase = (math.pi / 4) * D**2 * N * active_fill * 60 * mat["rho"]
+    _zBase = (math.pi / 4) * D**2 * shaft_area_factor * N * active_fill * 60 * mat["rho"]
     Qt_body   = _zBase * P * pe_body
     Qt_inlet  = _zBase * (inp.get("P_in") or P) * pe_in if use_mp else Qt_body
     Qt_outlet = _zBase * (inp.get("P_out") or P) * pe_out if use_mp else Qt_body
@@ -523,7 +548,7 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
 
     # ── Pipe transport derating ──────────────────────────────────
     pipe_derate = 0.88 if is_pipe else 1.0
-    Qv  = (math.pi / 4) * D**2 * P_eff * pe_eff * N * fill_actual * eta_L * 60 * pipe_derate
+    Qv  = (math.pi / 4) * D**2 * shaft_area_factor * P_eff * pe_eff * N * fill_actual * eta_L * 60 * pipe_derate
     Qt_raw = Qv * mat["rho"]
 
     # ── D-04 FINAL: Slip factor — v_axial ideal (capacity); t_res slip-corrected ─
@@ -678,6 +703,44 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     else:
         shaft_pipe_opt = shAuto.get("pipe_opt")
 
+    # ── Stub (journal) shaft for a hollow pipe screw shaft ───────
+    # A hollow pipe screw shaft does not run directly in the bearings. A
+    # solid stub shaft is fitted into each end and turned down to a journal
+    # that the bearing mounts on. Two diameters matter:
+    #   journal  — the turned bearing seat, sized for the SAME startup torque
+    #              Ts in SOLID shear (req_shaft_dia), snapped up to a standard
+    #              size. This is what the bearing bore must accept.
+    #   step_up  — a larger collar/boss that transitions the journal up toward
+    #              the pipe shaft bore so the stub can be welded/pinned into
+    #              the pipe. Recommended as the next standard size at or above
+    #              the pipe shaft's inner bore, so there is real material to
+    #              make the joint.
+    # Only a hollow (pipe) screw shaft needs this; a solid screw shaft is its
+    # own journal.
+    stub_shaft = None
+    if sh_id_m > 0:
+        journal_req_mm = req_shaft_dia(Ts, tau_allow) * 1000.0
+        journal_mm = next((s for s in SHAFT_STD_MM if s >= journal_req_mm),
+                          SHAFT_STD_MM[-1])
+        pipe_id_mm = sh_id_m * 1000.0
+        # Step-up collar: next standard size ≥ the pipe bore, and never
+        # smaller than the journal itself.
+        step_up_mm = next((s for s in SHAFT_STD_MM if s >= pipe_id_mm),
+                          SHAFT_STD_MM[-1])
+        step_up_mm = max(step_up_mm, journal_mm)
+        _Wt_journal = shaft_wt_solid(journal_mm / 1000.0)
+        stub_shaft = {
+            "journal_mm": journal_mm,
+            "journal_req_mm": round(journal_req_mm, 1),
+            "journal_tau_mpa": round(Ts / max(_Wt_journal, 1e-12) / 1e6, 1),
+            "step_up_mm": step_up_mm,
+            "pipe_id_mm": round(pipe_id_mm, 1),
+            "pipe_od_mm": round(sh_od_m * 1000.0, 1),
+            "note": ("Solid stub shaft fitted into the hollow screw-shaft "
+                     "pipe end; journal sized for startup torque, stepped up "
+                     "to the pipe bore for the joint."),
+        }
+
     # ── Deflection & critical speed ──────────────────────────────
     shaft_kg_m  = A_shaft * 7850
     nturns_e    = L / max(P_eff, 0.01)
@@ -704,12 +767,31 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     C_brg = brg.get("C", 43)
     p_brg = brg.get("p", 3)
     L10   = (C_brg / max(load, 0.001)) ** p_brg * 1e6 / (60 * N)
-    # Find the smallest adequate bearing that meets L10_target
+
+    # ── Bearing bore fit ─────────────────────────────────────────
+    # A bearing must physically accept the shaft that mounts in it, not just
+    # carry the load. The mounting diameter is the stub journal when the
+    # screw shaft is a hollow pipe, or the solid screw-shaft OD otherwise.
+    # Previously only the load rating was checked, so an undersized bearing
+    # could be selected for a large hollow pipe shaft as long as its C rating
+    # passed. The L10 "ok" now requires BOTH load life and bore fit.
+    brg_bore_mm   = float(brg.get("bore", 0) or 0)
+    mount_dia_mm  = (stub_shaft["journal_mm"] if stub_shaft is not None
+                     else sh_od_m * 1000.0)
+    bore_ok       = brg_bore_mm >= mount_dia_mm - 1e-6
+    brg_bore_min  = mount_dia_mm      # the shaft seat the bore must accept
+    # Find the smallest adequate bearing: meets L10_target AND accepts the
+    # shaft seat (bore ≥ mount_dia). Triggered when EITHER check fails, so a
+    # bearing that carries the load but is too small to fit the shaft still
+    # gets a usable suggestion.
     brg_adequate = None
-    if db is not None and L10 < L10_target:
+    if db is not None and not (L10 >= L10_target and bore_ok):
         from backend.models.tables import Bearing as BrgTable
         needed_C = load * (L10_target * 60 * N / 1e6) ** (1 / p_brg)
-        brg_row = db.query(BrgTable).filter(BrgTable.C >= needed_C)                    .order_by(BrgTable.C).first()
+        brg_row = (db.query(BrgTable)
+                   .filter(BrgTable.C >= needed_C,
+                           BrgTable.bore >= mount_dia_mm)
+                   .order_by(BrgTable.bore).first())
         if brg_row:
             brg_adequate = brg_row.name
 
@@ -780,11 +862,20 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "I_m4": I_shaft, "A_m2": A_shaft,
         },
         "shaft_auto": {**shAuto, "pipe_opt": shaft_pipe_opt},
+        "stub_shaft": stub_shaft,
+        "shaft_area_factor": shaft_area_factor,
         "shaft_mode": shaft_mode,
         "brg_r": {
             "name": brg.get("name"), "C": C_brg, "load": load,
             "load_auto": w_end_kN, "L10": L10, "L10_target": L10_target,
-            "ok": L10 >= L10_target, "adequate": brg_adequate,
+            # Adequate = meets load life AND physically fits the shaft seat.
+            "ok": (L10 >= L10_target) and bore_ok,
+            "life_ok": L10 >= L10_target,
+            "bore_ok": bore_ok,
+            "bore_mm": brg_bore_mm,
+            "bore_min_mm": round(brg_bore_min, 1),
+            "mount_dia_mm": round(mount_dia_mm, 1),
+            "adequate": brg_adequate,
         },
         "hgr": hgr,   # span/count already correct from user override logic
         "deflection": deflection, "defl_limit": defl_limit,
