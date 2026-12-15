@@ -176,6 +176,34 @@ def calc_fill(mat: dict, ang_deg: float = 0, cont_a_fact: bool = False) -> float
     return min(fill_max * f_theta * moist_penalty * bridge_penalty, fill_max)
 
 
+# ── TIP SPEED LIMIT ────────────────────────────────────────────────
+def suggested_tip_limit(mat: dict) -> Optional[float]:
+    """
+    Suggested circumferential (tip) speed limit in m/s for a material, or
+    None if unconstrained.
+
+    Driven by the material's hazard flags, not a separate DB column:
+      'X' explosive  → 0.75 m/s  (ATEX/NFPA: dense mass, no dust cloud, no
+                                   incendive sparks, no frictional hot spots)
+      'U' dusty      → 1.00 m/s  (limit airborne dust generation)
+    Abrasive materials get a mild cap so a fast, small screw can't be chosen
+    purely on tonnage when wear would be severe:
+      Very High abr  → 1.50 m/s
+    The most restrictive applicable limit wins. This is a SUGGESTED default
+    the user can override per design; coal fines (flagged 'X') land at
+    0.75 m/s, matching the common customer requirement.
+    """
+    flags = (mat.get("flags") or "").upper()
+    limits = []
+    if "X" in flags:
+        limits.append(0.75)
+    if "U" in flags:
+        limits.append(1.00)
+    if mat.get("abr") == "Very High":
+        limits.append(1.50)
+    return min(limits) if limits else None
+
+
 # ── SHAFT UTILITIES ────────────────────────────────────────────────
 def startup_factor(abr: str, temp_c: float = 20, moist: float = 0) -> float:
     sf = 1.5 if abr in ("High", "Very High") else 2.0 if moist > 30 else 1.8 if moist > 20 else 1.5
@@ -329,16 +357,42 @@ def build_warns(inp: dict, R_partial: dict, mat: dict) -> dict:
     abr     = mat.get("abr", "Medium")
     cls     = mat.get("cls", "I")
 
+    # Tip speed limit — safety-critical for coal fines / explosive / dusty.
+    tip_r = R_partial.get("tip", {})
+    tip_limit = tip_r.get("limit")
+    v_tip = tip_r.get("v_tip", 0)
+    tip_exceeded = tip_r.get("ok") is False
+    if tip_exceeded and tip_limit:
+        d_min = tip_r.get("d_min_for_limit")
+        src = "set" if tip_r.get("user_set") else "suggested for this material"
+        crit.append(
+            f"Tip speed {v_tip:.2f} m/s exceeds the {tip_limit:.2f} m/s limit "
+            f"({src}). This is a dust-explosion / abrasive-wear control — "
+            f"reduce speed or increase diameter"
+            + (f" to ≥Ø{round((d_min or 0)*1000)}mm at this RPM." if d_min else ".")
+        )
+
     # Capacity
     if Qt < cap * 0.98:
         D_mm = round(D * 1000)
         N_sug = min(300, round(N * (cap / max(Qt, 0.01)) ** 0.5))
         D_sug = [d for d in [150,200,250,300,350,400,450,500,600] if d > D_mm]
-        crit.append(
-            f"Max capacity {Qt:.1f} t/h < required {cap} t/h. "
-            f"{'Suggest Ø' + str(D_sug[0]) + 'mm' if D_sug else 'Increase D'} "
-            f"or increase speed to {N_sug} RPM."
-        )
+        # If a tip-speed limit is active, do NOT suggest raising speed past it;
+        # steer to diameter instead, which is the whole point of the limit.
+        n_cap = tip_r.get("n_max_for_limit")
+        if tip_limit and n_cap and N_sug > n_cap:
+            crit.append(
+                f"Max capacity {Qt:.1f} t/h < required {cap} t/h, and speed "
+                f"cannot rise past {n_cap:.0f} RPM without breaching the "
+                f"{tip_limit:.2f} m/s tip-speed limit. "
+                f"{'Increase to Ø' + str(D_sug[0]) + 'mm' if D_sug else 'Increase diameter'}."
+            )
+        else:
+            crit.append(
+                f"Max capacity {Qt:.1f} t/h < required {cap} t/h. "
+                f"{'Suggest Ø' + str(D_sug[0]) + 'mm' if D_sug else 'Increase D'} "
+                f"or increase speed to {N_sug} RPM."
+            )
 
     # Utilisation
     if cap_util > 100:
@@ -453,8 +507,26 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     else:
         active_fill = calc_fill(mat, ang, cont_a_fact)
 
+    # ── Tip (circumferential) speed limit ────────────────────────
+    # v_tip = π·D·N/60. This couples diameter and speed: tonnage can be hit
+    # by raising N OR D, but a tip-speed limit forces the diameter route.
+    # Essential for coal fines and other explosive/dusty/abrasive materials
+    # (ATEX/NFPA dust-explosion control, abrasive-wear control). The user's
+    # per-design limit overrides the material-suggested default; a design
+    # over the limit is a hard fail, like capacity or shaft stress.
+    v_tip_cap    = math.pi * D * N / 60
+    v_tip_sugg   = suggested_tip_limit(mat)
+    _vt_user     = inp.get("v_tip_limit")
+    v_tip_limit  = float(_vt_user) if _vt_user not in (None, "", 0) else v_tip_sugg
+    tip_ok       = (v_tip_limit is None) or (v_tip_cap <= v_tip_limit + 1e-9)
+    # Max speed/diameter that would satisfy the limit, for a helpful hint.
+    if v_tip_limit is not None:
+        n_max_for_limit = v_tip_limit * 60 / (math.pi * D) if D > 0 else None
+        d_min_for_limit = v_tip_limit * 60 / (math.pi * N) if N > 0 else None
+    else:
+        n_max_for_limit = d_min_for_limit = None
+
     # ── Loading efficiency η_L ───────────────────────────────────
-    v_tip_cap = math.pi * D * N / 60
     eta_L_base  = 0.82 if is_pipe else 0.92
     eta_L_speed = max(0.80, 1.0 - (v_tip_cap - 3.0) * 0.04) if v_tip_cap > 3.0 else 1.0
     eta_L_angle = max(0.82, 1.0 - (ang - 20) * 0.006) if ang > 20 else 1.0
@@ -845,6 +917,15 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "ok": Qt >= cap_req, "req": cap_req,
             "lam_used": lam_dynamic,
             "slip_S": slip_S, "v_axial": v_axial, "t_res": t_res,
+        },
+        "tip": {
+            "v_tip": v_tip_cap,
+            "limit": v_tip_limit,
+            "suggested": v_tip_sugg,
+            "user_set": _vt_user not in (None, "", 0),
+            "ok": tip_ok,
+            "n_max_for_limit": n_max_for_limit,
+            "d_min_for_limit": d_min_for_limit,
         },
         "pwr": {
             "Pe": Pe, "Pm": Pm, "Pm_base": Pm_base, "fill_coupling": fill_coupling, "Pi": Pi, "Pf": Pf,

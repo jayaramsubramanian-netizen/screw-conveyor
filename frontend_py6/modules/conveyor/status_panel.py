@@ -250,17 +250,26 @@ class StatusPanel(QWidget):
         for c in range(self._N_COLS):
             self._grid.setColumnStretch(c, 1)
 
+        # Tiles are created to match the number of checks (see set_data,
+        # which calls _ensure_tiles). Starting empty keeps the count in one
+        # place so adding a check can't silently drop a tile via a short zip.
+        self._grid_widget = grid_widget
         self._tiles: list[_HealthTile] = []
-        for i in range(11):
-            tile = _HealthTile()
-            self._grid.addWidget(tile, i // self._N_COLS, i % self._N_COLS)
-            self._tiles.append(tile)
+        self._ensure_tiles(12)
 
         body_layout.addWidget(grid_widget)
         body_layout.addStretch()
 
         scroll.setWidget(body)
         outer.addWidget(scroll)
+
+    def _ensure_tiles(self, n: int) -> None:
+        """Grow the tile grid to at least n tiles (never shrinks)."""
+        while len(self._tiles) < n:
+            i = len(self._tiles)
+            tile = _HealthTile()
+            self._grid.addWidget(tile, i // self._N_COLS, i % self._N_COLS)
+            self._tiles.append(tile)
 
     def set_data(self, result: dict, payload: Optional[dict] = None) -> None:
         if not result or result.get("error"):
@@ -274,6 +283,7 @@ class StatusPanel(QWidget):
         eff  = result.get("eff", {})
         pwr  = result.get("pwr", {})
         mat  = result.get("mat", {})
+        tip  = result.get("tip", {})
 
         vib_risk = result.get("vibration_risk", 0.0) or 0.0
         vri_label = result.get("vri_label", "—")
@@ -317,6 +327,19 @@ class StatusPanel(QWidget):
              f"D = {D:.3f} m   P = {P:.3f} m   N = {N:.0f} rpm\n"
              f"φ = {fill_pct:.1f}%   ρ = {rho:.2f} t/m³\n"
              f"→ Q = {_f(Qt, 1)} t/h   [CEMA §4]"),
+
+            ("Tip Speed",
+             f"{_f(tip.get('v_tip'), 2)} m/s",
+             (f"≤{_f(tip.get('limit'), 2)} m/s"
+              if tip.get("limit") is not None else "no limit"),
+             # None limit → informational (None), else pass/fail.
+             (None if tip.get("limit") is None else tip.get("ok")),
+             f"v_tip = π·D·N / 60\n"
+             f"D = {D:.3f} m   N = {N:.0f} rpm\n"
+             f"→ v_tip = {_f(tip.get('v_tip'), 2)} m/s"
+             + (f"   (limit {_f(tip.get('limit'), 2)} m/s"
+                + (" — set)" if tip.get("user_set") else " — material)")
+                if tip.get("limit") is not None else "   (unconstrained)")),
 
             ("Shaft Stress",
              f"{_f(tau, 1)} MPa",
@@ -407,5 +430,6 @@ class StatusPanel(QWidget):
                 f"padding: 3px 10px; border: 1px solid {SUCCESS};" f"}}"
         )
 
+        self._ensure_tiles(len(checks))
         for tile, (label, value, req, ok, formula) in zip(self._tiles, checks):
             tile.set_check(label, value, req, ok, formula)

@@ -54,6 +54,11 @@ class EngineInput(BaseModel):
     hangers:        Optional[int]   = None
     duty:           int   = Field(8, ge=1, le=24)
 
+    # Circumferential (tip) speed limit, m/s. None → use material-suggested
+    # default (explosive/dusty/abrasive). Set per design to enforce a
+    # customer requirement (e.g. 0.75 m/s for coal fines).
+    v_tip_limit:    Optional[float] = None
+
     # Misc
     contAFact:      bool  = False
 
