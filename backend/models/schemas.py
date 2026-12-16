@@ -59,6 +59,10 @@ class EngineInput(BaseModel):
     # customer requirement (e.g. 0.75 m/s for coal fines).
     v_tip_limit:    Optional[float] = None
 
+    # Flooded-fill fraction used for motor burnout protection (default 1.0 =
+    # 100% full). The motor is sized to also carry the flooded running load.
+    flood_fill:     float           = 1.0
+
     # Drive train. motor is a model name looked up in the Motor table;
     # drive_config is "gearmotor" | "direct" | "belt"; belt_ratio applies
     # only to the belt config; supply_hz picks motor rpm (50/60 Hz).

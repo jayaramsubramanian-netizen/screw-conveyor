@@ -810,7 +810,37 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     agma_sf      = agma_sf_duty + agma_sf_mat + agma_sf_inc
     motor_SF     = agma_sf
     Pt           = Ps / 0.9
-    motor_rated  = Pt * motor_SF
+    motor_normal = Pt * motor_SF
+
+    # ── Flooded (100% fill) motor protection ─────────────────────
+    # If the conveyor floods — the trough runs completely full instead of at
+    # the metered operating fill — the material load, and the power to turn
+    # it, rise by roughly (flood_fill / operating_fill). A motor sized only
+    # for the metered duty will thermally overload and burn out in that
+    # event. So the motor is also checked against the flooded running power
+    # and the larger requirement governs selection.
+    #
+    # flood_fill defaults to 1.0 (100% full, per typical coal/ATEX specs);
+    # the operating fill is floored so a very underfilled design cannot drive
+    # the multiplier to an absurd value (a design that lean has a flooding
+    # problem the motor alone should not paper over — it is flagged instead).
+    flood_fill   = float(inp.get("flood_fill", 1.0) or 1.0)
+    fill_op      = max(fill_actual, 0.10)
+    flood_ratio  = min(flood_fill / fill_op, 8.0)   # cap at 8× for sizing
+    # Material and incline terms scale with the fuller trough; empty-running
+    # friction (Pe) and the friction adder do not scale with fill.
+    Pm_flood     = Pm * flood_ratio
+    Pi_flood     = Pi * flood_ratio
+    Ps_flood     = (Pe + Pm_flood + Pi_flood) * regime_Ps + Pf
+    Pt_flood     = Ps_flood / 0.9
+    # Flooded case is already the worst load, so a modest margin rather than
+    # the full duty service factor.
+    motor_flooded = Pt_flood * 1.15
+
+    # Motor must satisfy BOTH the normal duty (with service factor) and the
+    # flooded condition; the larger governs.
+    motor_rated  = max(motor_normal, motor_flooded)
+    motor_governed_by = "flooded" if motor_flooded > motor_normal else "normal"
     motor        = nxt_motor(motor_rated)
 
     # ── Torque ───────────────────────────────────────────────────
@@ -1058,6 +1088,10 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "Pf_factor": Pf_factor, "Ps_ideal": Ps_ideal,
             "Ps": Ps, "Pt": Pt,
             "motor": motor, "motor_rated": motor_rated, "motor_SF": motor_SF,
+            "motor_normal": motor_normal,
+            "motor_flooded": motor_flooded,
+            "motor_governed_by": motor_governed_by,
+            "Ps_flood": Ps_flood, "flood_ratio": flood_ratio,
         },
         "tor": {
             "Tr": Tr, "Tr_max": Tr_max, "Ts": Ts,
