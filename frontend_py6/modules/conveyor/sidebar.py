@@ -502,8 +502,18 @@ class InputSidebarPanel(QWidget):
         )
         self._fill_cp = QCheckBox("Fill-coupling correction")
 
+        # Flooding transient (P_flooding) — how much of the screw packs full
+        # in a surge. Inlet = feed-zone surge (default); Full = discharge jam.
+        self._flood_mode = _combo(
+            [("Inlet zone", "inlet"), ("Full length", "full")], "inlet")
+        # 0 → auto by mode (inlet ≈ 1.5× pitch, full = whole length).
+        self._flood_len = _dspin(0.0, 50.0, 0.5, 0.0, decimals=1)
+        self._flood_len.setSpecialValueText("Auto")
+
         sec_f.add_row(_row("λ factor",  self._lam))
         sec_f.add_row(_row("Standard",  self._std_combo))
+        sec_f.add_row(_row("Flood zone", self._flood_mode))
+        sec_f.add_row(_row("Flood len", self._flood_len, "m"))
         sec_f.add_widget(
             self._padded(self._fill_cp, left=10, top=3, bottom=4)
         )
@@ -549,7 +559,7 @@ class InputSidebarPanel(QWidget):
             self._sallow, self._pod, self._pwall,
             self._ft, self._wa, self._temp_c,
             self._bload, self._lam,
-            self._belt_ratio, self._vtip,
+            self._belt_ratio, self._vtip, self._flood_len,
         ]
         for w in spin_widgets:
             w.valueChanged.connect(self._debounce.start)
@@ -563,6 +573,7 @@ class InputSidebarPanel(QWidget):
             self._shtype, self._sup, self._brg,
             self._gbx, self._std_combo,
             self._motor, self._drive_cfg, self._supply_hz,
+            self._flood_mode,
         ]
         for w in combo_widgets:
             w.currentIndexChanged.connect(self._debounce.start)
@@ -737,6 +748,8 @@ class InputSidebarPanel(QWidget):
         _set_dspin(self._bload,       "bload")
         _set_spin (self._hangers,     "hangers")
         _set_dspin(self._lam,         "lam_factor")
+        _set_combo(self._flood_mode,  "flood_mode")
+        _set_dspin(self._flood_len,   "flood_length_m")
 
         if "use_multipitch" in payload:
             self._use_mp.setChecked(bool(payload["use_multipitch"]))
@@ -794,6 +807,9 @@ class InputSidebarPanel(QWidget):
             "belt_ratio":       self._belt_ratio.value(),
             "supply_hz":        int(self._supply_hz.currentData()),
             "v_tip_limit":      (self._vtip.value() if self._vtip.value() > 0 else None),
+            # Flooding transient
+            "flood_mode":       self._flood_mode.currentData(),
+            "flood_length_m":   (self._flood_len.value() if self._flood_len.value() > 0 else None),
             # G
             "lam_factor":       self._lam.value(),
             "contAFact":        self._cont_a.isChecked(),

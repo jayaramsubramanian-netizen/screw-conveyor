@@ -284,6 +284,7 @@ class StatusPanel(QWidget):
         pwr  = result.get("pwr", {})
         mat  = result.get("mat", {})
         tip  = result.get("tip", {})
+        flood = result.get("flooding", {})
 
         vib_risk = result.get("vibration_risk", 0.0) or 0.0
         vri_label = result.get("vri_label", "—")
@@ -406,6 +407,22 @@ class StatusPanel(QWidget):
              (motor or 0) >= (motor_rated or 0),
              f"P_motor = next standard ≥ P_shaft·SF\n"
              f"required {_f(motor_rated, 1)} kW → selected {motor} kW"),
+
+            ("Flooding (Transient)",
+             f"{_f(flood.get('P_flood_motor_kW'), 1)} kW peak",
+             (f"≤{_f((flood.get('overload_factor') or 2) * 100, 0)}% motor OL"
+              if flood else "—"),
+             (flood.get("ok") if flood else None),
+             (f"Instantaneous surge (like starting torque), not continuous.\n"
+              f"V = (π/4)·D²·(1−(d/D)²)·L_flood·φ_f = {_f(flood.get('V_m3'), 2)} m³  "
+              f"({flood.get('mode', '—')} flood, L_flood = {_f(flood.get('L_flood_m'), 1)} "
+              f"of {_f(flood.get('L_total_m'), 1)} m)\n"
+              f"W = V·ρ·g = {_f((flood.get('weight_N') or 0) / 1000, 1)} kN   "
+              f"T = K·W·R_eff = {_fi(flood.get('T_Nm'))} Nm  (K = {_f(flood.get('K_churn'), 2)})\n"
+              f"P_flood = T·ω/0.9 = {_f(flood.get('P_flood_motor_kW'), 1)} kW → "
+              f"{_f((flood.get('overload_demand') or 0) * 100, 0)}% of motor "
+              f"(rides out on overload)"
+              if flood else "")),
 
             ("Load Class",
              f"Class {mat.get('cls', '—')}",
