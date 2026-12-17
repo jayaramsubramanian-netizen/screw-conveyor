@@ -102,15 +102,26 @@ def _divider() -> QFrame:
 def _badge(text: str, color: str) -> QLabel:
     lbl = QLabel(text)
     lbl.setStyleSheet(
-            f"QFrame {{" f"background-color: {color}22; color: {color}; "
-        f"border: 1px solid {color}55; {_BADGE_BASE}" f"}}"
-        )
+        f"QLabel {{ background-color: {rgba(color, 0.14)}; color: {color}; "
+        f"border: 1px solid {rgba(color, 0.40)}; {_BADGE_BASE} }}"
+    )
     lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
     return lbl
 
 
 def _ok_badge(ok: bool) -> QLabel:
     return _badge("PASS" if ok else "FAIL", SUCCESS if ok else DANGER)
+
+
+def _set_ok_badge(lbl: QLabel, ok: bool) -> None:
+    """Update a PASS/FAIL badge's text AND colour (setText alone keeps the old
+    colour, which left a passing check showing in the fail colour)."""
+    color = SUCCESS if ok else DANGER
+    lbl.setText("PASS" if ok else "FAIL")
+    lbl.setStyleSheet(
+        f"QLabel {{ background-color: {rgba(color, 0.14)}; color: {color}; "
+        f"border: 1px solid {rgba(color, 0.40)}; {_BADGE_BASE} }}"
+    )
 
 
 def _kv_row(key: str, val: str, val_color: str = TEXT) -> QWidget:
@@ -186,8 +197,12 @@ class _Card(QFrame):
         hdr_lay.setContentsMargins(12, 0, 12, 0)
         hdr_lay.setSpacing(7)
 
-        icon_lbl = QLabel(icon)
-        icon_lbl.setStyleSheet("font-size: 17px;")
+        icon_lbl = QLabel()
+        if icon in icons.available():
+            icon_lbl.setPixmap(icons.pixmap(icon, accent, 17))
+        else:
+            icon_lbl.setText(icon)
+            icon_lbl.setStyleSheet(f"font-size: 17px; color: {accent};")
         title_lbl = QLabel(title.upper())
         title_lbl.setStyleSheet(
             f"color: {accent}; font-size: 16px; font-weight: 700; letter-spacing: 1px;"
@@ -249,8 +264,8 @@ class ModelNumberBadge(QFrame):
         top = QHBoxLayout()
         top.setSpacing(8)
 
-        icon = QLabel("🔩")
-        icon.setStyleSheet("font-size: 17px;")
+        icon = QLabel()
+        icon.setPixmap(icons.pixmap("screw", ACCENT, 18))
         top.addWidget(icon)
 
         self._model_lbl = QLabel("VM-—-—-—-—-—-—")
@@ -375,7 +390,7 @@ class WarnsBanner(QWidget):
 class CapacityCard(_Card):
 
     def __init__(self, parent: Optional[QWidget] = None):
-        super().__init__("📊", "Capacity", accent=PRIMARY, parent=parent)
+        super().__init__("gauge", "Capacity", accent=PRIMARY, parent=parent)
         # Headline row
         self._qt_lbl = QLabel("—")
         self._qt_lbl.setStyleSheet(
@@ -438,7 +453,7 @@ class PowerCard(_Card):
     _BAR_COLORS = [PRIMARY, ACCENT, WARNING, TEAL]
 
     def __init__(self, parent: Optional[QWidget] = None):
-        super().__init__("⚡", "Power", accent=ACCENT, parent=parent)
+        super().__init__("zap", "Power", accent=ACCENT, parent=parent)
         # Bar chart widget
         self._bar = _PowerBar()
         self._body.addWidget(self._bar)
@@ -530,7 +545,7 @@ class ShaftCard(_Card):
 
     def __init__(self, parent: Optional[QWidget] = None):
         self._ok_badge_ref = _ok_badge(True)
-        super().__init__("🔩", "Shaft", accent=PURPLE,
+        super().__init__("screw", "Shaft", accent=PURPLE,
                          badge=self._ok_badge_ref, parent=parent)
         self._rows: dict[str, QWidget] = {}
 
@@ -541,7 +556,7 @@ class ShaftCard(_Card):
         ok   = tor.get("shOk", False)
 
         # Update badge text/style in place (header ref kept at construction)
-        self._ok_badge_ref.setText("PASS" if ok else "FAIL")
+        _set_ok_badge(self._ok_badge_ref, ok)
         self._ok_badge_ref.setStyleSheet(
             f"QFrame {{" f"background-color: {SUCCESS if ok else DANGER}22; "
             f"color: {SUCCESS if ok else DANGER}; "
@@ -583,12 +598,12 @@ class ShaftCard(_Card):
         if pipe_opt and pipe_opt.get("ok"):
             self._body.addWidget(_divider())
             tip = QLabel(
-                f"💡 Pipe option: OD {pipe_opt['od_mm']} / ID {pipe_opt['id_mm']} mm "
+                f"Pipe option: OD {pipe_opt['od_mm']} / ID {pipe_opt['id_mm']} mm "
                 f"— saves {pipe_opt['wt_save_pct']}% weight"
             )
             tip.setStyleSheet(
             f"QFrame {{" f"color: {TEAL}; font-size: 16px; padding: 4px 12px; "
-                f"background: {TEAL}11; border-radius: 4px;" f"}}"
+                f"background: {rgba(TEAL, 0.067)}; border-radius: 4px;" f"}}"
         )
             tip.setWordWrap(True)
             self._body.addWidget(tip)
@@ -603,7 +618,7 @@ class BearingCard(_Card):
 
     def __init__(self, parent: Optional[QWidget] = None):
         self._ok_badge_ref = _ok_badge(True)
-        super().__init__("⭕", "Bearing", accent=PRIMARY,
+        super().__init__("ring", "Bearing", accent=PRIMARY,
                          badge=self._ok_badge_ref, parent=parent)
         self._rows: dict[str, QWidget] = {}
 
@@ -612,7 +627,7 @@ class BearingCard(_Card):
         hgr = r.get("hgr", {})
         ok  = brg.get("ok", False)
 
-        self._ok_badge_ref.setText("PASS" if ok else "FAIL")
+        _set_ok_badge(self._ok_badge_ref, ok)
         self._ok_badge_ref.setStyleSheet(
             f"QFrame {{" f"background-color: {SUCCESS if ok else DANGER}22; "
             f"color: {SUCCESS if ok else DANGER}; "
@@ -647,7 +662,7 @@ class BearingCard(_Card):
 
         if adequate:
             self._body.addWidget(_divider())
-            tip = QLabel(f"💡 Upgrade to {adequate} to meet L10 target")
+            tip = QLabel(f"Upgrade to {adequate} to meet L10 target")
             tip.setStyleSheet(
                 f"color: {WARNING}; font-size: 16px; padding: 4px 12px;"
             )
@@ -663,7 +678,7 @@ class GearboxCard(_Card):
 
     def __init__(self, parent: Optional[QWidget] = None):
         self._ok_badge_ref = _ok_badge(True)
-        super().__init__("⚙️", "Gearbox", accent=TEAL,
+        super().__init__("gear", "Gearbox", accent=TEAL,
                          badge=self._ok_badge_ref, parent=parent)
         self._rows: dict[str, QWidget] = {}
 
@@ -673,7 +688,7 @@ class GearboxCard(_Card):
         p_ok = gbx.get("pOk", False)
         ok   = t_ok and p_ok
 
-        self._ok_badge_ref.setText("PASS" if ok else "FAIL")
+        _set_ok_badge(self._ok_badge_ref, ok)
         self._ok_badge_ref.setStyleSheet(
             f"QFrame {{" f"background-color: {SUCCESS if ok else DANGER}22; "
             f"color: {SUCCESS if ok else DANGER}; "
@@ -707,7 +722,7 @@ class GearboxCard(_Card):
 class EfficiencyCard(_Card):
 
     def __init__(self, parent: Optional[QWidget] = None):
-        super().__init__("📈", "Design Efficiency", accent=PURPLE, parent=parent)
+        super().__init__("trending-up", "Design Efficiency", accent=PURPLE, parent=parent)
         self._gauge = _ScoreGauge()
         self._gauge.setFixedHeight(80)
         self._body.addWidget(self._gauge)
@@ -822,9 +837,9 @@ class MaterialRecsCard(QFrame):
 
     _SECTIONS = [
         ("trough",     "□",  "Trough",     "#60a5fa"),
-        ("flight",     "🔩", "Flights",    "#f97316"),
-        ("shaft",      "⚙️", "Shaft",      PURPLE),
-        ("treatments", "🔥", "Treatments", "#fb923c"),
+        ("flight",     "screw", "Flights",    "#f97316"),
+        ("shaft",      "gear", "Shaft",      PURPLE),
+        ("treatments", "flame", "Treatments", "#fb923c"),
     ]
 
     def __init__(self, parent: Optional[QWidget] = None):
@@ -846,8 +861,8 @@ class MaterialRecsCard(QFrame):
         hdr_lay = QHBoxLayout(hdr)
         hdr_lay.setContentsMargins(12, 0, 12, 0)
         hdr_lay.setSpacing(7)
-        icon_lbl = QLabel("🛡️")
-        icon_lbl.setStyleSheet("font-size: 17px;")
+        icon_lbl = QLabel()
+        icon_lbl.setPixmap(icons.pixmap("shield", "#fb923c", 17))
         title_lbl = QLabel("MATERIAL & SURFACE RECOMMENDATIONS")
         title_lbl.setStyleSheet(
             f"color: #fb923c; font-size: 16px; font-weight: 700; letter-spacing: 1px;"
@@ -884,11 +899,18 @@ class MaterialRecsCard(QFrame):
         notes_lay = QVBoxLayout(self._notes_box)
         notes_lay.setContentsMargins(10, 7, 10, 7)
         notes_lay.setSpacing(2)
-        notes_hdr = QLabel("⚠ DESIGN NOTES")
+        notes_hdr_row = QHBoxLayout()
+        notes_hdr_row.setSpacing(6)
+        notes_ico = QLabel()
+        notes_ico.setPixmap(icons.pixmap("info", PRIMARY, 15))
+        notes_hdr = QLabel("DESIGN NOTES")
         notes_hdr.setStyleSheet(
             f"color: {PRIMARY}; font-size: 16px; font-weight: 700; letter-spacing: .6px;"
         )
-        notes_lay.addWidget(notes_hdr)
+        notes_hdr_row.addWidget(notes_ico)
+        notes_hdr_row.addWidget(notes_hdr)
+        notes_hdr_row.addStretch()
+        notes_lay.addLayout(notes_hdr_row)
         self._notes_body = QVBoxLayout()
         self._notes_body.setSpacing(2)
         notes_lay.addLayout(self._notes_body)
@@ -904,9 +926,19 @@ class MaterialRecsCard(QFrame):
         lay.setContentsMargins(11, 9, 11, 9)
         lay.setSpacing(3)
 
-        title = QLabel(f"{icon} {label}")
+        title_row = QHBoxLayout()
+        title_row.setSpacing(6)
+        ico_lbl = QLabel()
+        if icon in icons.available():
+            ico_lbl.setPixmap(icons.pixmap(icon, color, 16))
+        else:
+            ico_lbl.setText(icon)
+        title = QLabel(label)
         title.setStyleSheet(f"color: {color}; font-size: 16px; font-weight: 700;")
-        lay.addWidget(title)
+        title_row.addWidget(ico_lbl)
+        title_row.addWidget(title)
+        title_row.addStretch()
+        lay.addLayout(title_row)
 
         items_layout = QVBoxLayout()
         items_layout.setSpacing(3)
@@ -940,7 +972,7 @@ class MaterialRecsCard(QFrame):
                 lbl = QLabel(f"•  {text}")
                 lbl.setStyleSheet(
             f"QFrame {{" f"color: #b0c8e0; font-size: 16px; "
-                    f"border-left: 2px solid {color}55; padding-left: 7px;" f"}}"
+                    f"border-left: 2px solid {rgba(color, 0.333)}; padding-left: 7px;" f"}}"
         )
                 lbl.setWordWrap(True)
                 items_layout.addWidget(lbl)
@@ -1035,7 +1067,7 @@ class FlowRegimeBar(QFrame):
 class CostCard(_Card):
 
     def __init__(self, parent: Optional[QWidget] = None):
-        super().__init__("💰", "Cost Estimate", accent=ACCENT, parent=parent)
+        super().__init__("tag", "Cost Estimate", accent=ACCENT, parent=parent)
         self._rows: dict[str, QWidget] = {}
 
     def set_data(self, r: dict) -> None:

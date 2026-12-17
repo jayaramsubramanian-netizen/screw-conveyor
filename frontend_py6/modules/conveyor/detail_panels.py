@@ -33,7 +33,9 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 
+from core import icons
 from core.theme import (
+    rgba,
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     ACCENT, PRIMARY, SUCCESS, WARNING, DANGER, TEAL,
 )
@@ -135,10 +137,12 @@ class _Card(QFrame):
 
         head = QHBoxLayout()
         head.setSpacing(6)
-        ic = QLabel(icon)
-        ic.setStyleSheet(
-            f"QFrame {{" "border: none; font-size: 16px;" f"}}"
-        )
+        ic = QLabel()
+        if icon in icons.available():
+            ic.setPixmap(icons.pixmap(icon, ACCENT, 16))
+        else:
+            ic.setText(icon)
+            ic.setStyleSheet("border: none; font-size: 16px;")
         head.addWidget(ic)
         lbl = QLabel(title.upper())
         lbl.setStyleSheet(
@@ -322,7 +326,7 @@ class WearPanel(_ScrollPanel):
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
 
-        brg = _Card("🎯", "Bearing Life")
+        brg = _Card("ring", "Bearing Life")
         self._r_bload = brg.add(_Row("Bearing load", unit="kN"))
         self._r_cp = brg.add(_Row("C/P Ratio"))
         self._r_l10t = brg.add(_Row("Required L10", unit="h"))
@@ -337,7 +341,7 @@ class WearPanel(_ScrollPanel):
         brg.add(self._brg_hint)
         grid.addWidget(brg, 0, 0)
 
-        wear = _Card("🔧", "Wear Life")
+        wear = _Card("wrench", "Wear Life")
         self._r_tip = wear.add(_Row("Tip Speed", unit="m/s"))
         self._r_pc = wear.add(_Row("Contact Pressure", unit="kPa"))
         self._r_wb = wear.add(_Row("Wear Rate (body)", unit="mm/h"))
@@ -363,7 +367,7 @@ class WearPanel(_ScrollPanel):
         self._r_l10.set(_fmt_int(brg.get("L10")), ok=brg.get("ok"), hl=True)
         adequate = brg.get("adequate")
         if brg.get("ok") is False and adequate:
-            self._brg_hint.setText(f"💡 Suggested: {adequate} — select to meet target")
+            self._brg_hint.setText(f"Suggested: {adequate} — select to meet target")
             self._brg_hint.setVisible(True)
         else:
             self._brg_hint.setVisible(False)
@@ -397,7 +401,7 @@ class StructuralPanel(_ScrollPanel):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self._header = _Card(
-            "🔩", "Structural Engineering Module — U-Trough Screw Conveyor",
+            "screw", "Structural Engineering Module — U-Trough Screw Conveyor",
         )
         self.body_layout.addWidget(self._header)
 
@@ -424,7 +428,7 @@ class StructuralPanel(_ScrollPanel):
         self._s_nbolts1 = cover.add(_Row("Bolts per flange", unit="pcs"))
         tg.addWidget(cover, 0, 1)
 
-        bolt = _Card("🔩", "Bolting")
+        bolt = _Card("screw", "Bolting")
         self._s_boltcap = bolt.add(_Row("Bolt capacity", unit="kN"))
         self._s_pload = bolt.add(_Row("Pressure load", unit="kN"))
         self._s_nbolts2 = bolt.add(_Row("Required bolts", unit="pcs"))
@@ -440,7 +444,7 @@ class StructuralPanel(_ScrollPanel):
         bg.setColumnStretch(0, 1)
         bg.setColumnStretch(1, 1)
 
-        hang = _Card("🔗", "Hanger Loads")
+        hang = _Card("link", "Hanger Loads")
         self._s_hcount = hang.add(_Row("Hangers", unit="pcs"))
         self._s_hspan = hang.add(_Row("Hanger span", unit="m"))
         self._s_hload = hang.add(_Row("Load per hanger", unit="kN"))
@@ -448,7 +452,7 @@ class StructuralPanel(_ScrollPanel):
         self._s_recbrg = hang.add(_Row("Recommended brg"))
         bg.addWidget(hang, 0, 0)
 
-        key = _Card("🗝️", "Shaft Key & System")
+        key = _Card("key", "Shaft Key & System")
         self._s_keyb = key.add(_Row("Key width (b)", unit="mm"))
         self._s_smass = key.add(_Row("Screw mass", unit="kg"))
         self._s_tmass = key.add(_Row("Trough mass (est)", unit="kg"))
@@ -523,9 +527,9 @@ class MaterialsPanel(_ScrollPanel):
 
     _REC_SECTIONS = [
         ("trough",     "□",  "Trough",     "#60a5fa"),
-        ("flight",     "🔩", "Flights",    "#f97316"),
-        ("shaft",      "⚙️", "Shaft",      "#a78bfa"),
-        ("treatments", "🔥", "Treatments", "#fb923c"),
+        ("flight",     "screw", "Flights",    "#f97316"),
+        ("shaft",      "gear", "Shaft",      "#a78bfa"),
+        ("treatments", "flame", "Treatments", "#fb923c"),
     ]
 
     def __init__(self, parent: Optional[QWidget] = None):
@@ -538,7 +542,7 @@ class MaterialsPanel(_ScrollPanel):
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
 
-        ident = _Card("📦", "Material Identity")
+        ident = _Card("box", "Material Identity")
         self._m_name = ident.add(_Row("Name"))
         self._m_cema = ident.add(_Row("CEMA code"))
         self._m_cls = ident.add(_Row("Load class"))
@@ -547,7 +551,7 @@ class MaterialsPanel(_ScrollPanel):
         self._m_conf = ident.add(_Row("Confidence"))
         grid.addWidget(ident, 0, 0)
 
-        phys = _Card("⚗️", "Physical Properties")
+        phys = _Card("flask", "Physical Properties")
         self._m_rho = phys.add(_Row("Bulk density", unit="t/m³"))
         self._m_abr = phys.add(_Row("Abrasiveness"))
         self._m_flow = phys.add(_Row("Flowability"))
@@ -556,7 +560,7 @@ class MaterialsPanel(_ScrollPanel):
         self._m_temp = phys.add(_Row("Max temperature", unit="°C"))
         grid.addWidget(phys, 0, 1)
 
-        eng = _Card("🧮", "Engine-Derived Factors")
+        eng = _Card("calculator", "Engine-Derived Factors")
         self._p_lam = eng.add(_Row("λ (lambda)", sub="capacity factor"))
         self._p_fill = eng.add(_Row("Fill max", unit="%"))
         self._p_ks = eng.add(_Row("Ks", sub="material factor"))
@@ -564,7 +568,7 @@ class MaterialsPanel(_ScrollPanel):
         self._p_psz = eng.add(_Row("Particle size", unit="m"))
         grid.addWidget(eng, 1, 0)
 
-        risk = _Card("⚠️", "Handling Risk")
+        risk = _Card("alert-triangle", "Handling Risk")
         self._m_bridge = risk.add(_Row("Bridging risk"))
         self._m_regime = risk.add(_Row("Flow regime"))
         self._m_cohes = risk.add(_Row("Cohesion"))
@@ -572,7 +576,7 @@ class MaterialsPanel(_ScrollPanel):
         self.body_layout.addWidget(pair)
 
         # Recommendations — one bordered block per section, two per row.
-        self._recs_card = _Card("🛡️", "Material & Surface Recommendations")
+        self._recs_card = _Card("shield", "Material & Surface Recommendations")
         self._recs_host = QWidget()
         self._recs_grid = QGridLayout(self._recs_host)
         self._recs_grid.setContentsMargins(0, 0, 0, 0)
@@ -661,7 +665,7 @@ class MaterialsPanel(_ScrollPanel):
                 line.setWordWrap(True)
                 line.setStyleSheet(
             f"QFrame {{" f"color: #b0c8e0; font-size: 16px; "
-                    f"border: none; border-left: 2px solid {colour}55; "
+                    f"border: none; border-left: 2px solid {rgba(colour, 0.333)}; "
                     f"padding-left: 8px;" f"}}"
         )
                 col.addWidget(line)
@@ -671,7 +675,7 @@ class MaterialsPanel(_ScrollPanel):
         notes = recs.get("notes") or []
         if notes:
             body = "\n".join(f"• {n}" for n in notes)
-            self._notes.setText(f"⚠ DESIGN NOTES\n{body}")
+            self._notes.setText(f"DESIGN NOTES\n{body}")
             self._notes.setVisible(True)
         else:
             self._notes.setVisible(False)

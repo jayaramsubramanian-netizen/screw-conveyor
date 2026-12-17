@@ -81,7 +81,7 @@ class ConveyorWorkspace(ModuleWorkspace):
     page_id = "calc"
     meta = ModuleMeta(
         label="Screw Conveyor",
-        icon="🔩",
+        icon="screw",
         subtitle="CEMA 7th Ed. · slip-corrected capacity · axial power decomposition",
         group="conveyor",
     )

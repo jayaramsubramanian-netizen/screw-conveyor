@@ -187,7 +187,7 @@ class DrivePanel(QScrollArea):
             if not d.get("start_ok"):   fails.append("startup torque short")
             if not d.get("gbx_torque_ok"): fails.append("gearbox torque short")
             if not d.get("tip_ok"):     fails.append("tip speed over limit")
-            self._banner.setText("⚠ DRIVE NOT VALID — " + "; ".join(fails) + ".")
+            self._banner.setText("DRIVE NOT VALID — " + "; ".join(fails) + ".")
 
         # ── Chain card ───────────────────────────────────────────
         chain = _Card("Reduction Chain", ACCENT)

@@ -20,7 +20,7 @@ Checks (order matches CalcPage.tsx exactly):
     11. Load Class         always "ok" (informational, CEMA class display)
 
 Layout: 6-column grid (2 rows for 11 tiles — 6 + 5), header badge shows
-"✅ Design OK" or "⛔ N Critical" exactly as in the React version.
+"Design OK" or "N Critical" exactly as in the React version.
 
 set_data(result, payload) needs payload only for `sallow` — the one
 field DesignHealth reads from inputs rather than the engine result
@@ -38,7 +38,9 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 
+from core import icons
 from core.theme import (
+    rgba,
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, ACCENT,
 )
@@ -163,7 +165,7 @@ class _HealthTile(QFrame):
         )
         # Border tint follows status; neutral grey for informational tiles.
         # The 44 alpha suffix keeps it subtle, matching the reference.
-        self._apply_border(f"{color}66" if ok is not None else BORDER)
+        self._apply_border(f"{rgba(color, 0.4)}" if ok is not None else BORDER)
 
         has_formula = bool(formula)
         self._toggle.setVisible(has_formula)
@@ -206,8 +208,7 @@ class StatusPanel(QWidget):
         hl.setContentsMargins(12, 8, 12, 8)
         hl.setSpacing(6)
 
-        icon = QLabel("🏥")
-        icon.setStyleSheet("font-size: 17px;")
+        icon = QLabel(); icon.setPixmap(icons.pixmap("activity", ACCENT, 17))
         hl.addWidget(icon)
 
         title = QLabel("DESIGN HEALTH")
@@ -433,14 +434,14 @@ class StatusPanel(QWidget):
 
         n_fail = sum(1 for _, _, _, ok, _ in checks if ok is False)
         if n_fail > 0:
-            self._status_badge.setText(f"⛔ {n_fail} Critical")
+            self._status_badge.setText(f"{n_fail} Critical")
             self._status_badge.setStyleSheet(
             f"QWidget {{" f"color: {DANGER}; font-size: 16px; font-weight: 700; "
                 f"background: rgba(0,0,0,.3); border-radius: 10px; "
                 f"padding: 3px 10px; border: 1px solid {DANGER};" f"}}"
         )
         else:
-            self._status_badge.setText("✅ Design OK")
+            self._status_badge.setText("Design OK")
             self._status_badge.setStyleSheet(
             f"QWidget {{" f"color: {SUCCESS}; font-size: 16px; font-weight: 700; "
                 f"background: rgba(0,0,0,.3); border-radius: 10px; "

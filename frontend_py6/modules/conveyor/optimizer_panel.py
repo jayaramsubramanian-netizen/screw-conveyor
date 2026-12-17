@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QThread, QObject, Signal
 
 from core.theme import (
+    rgba,
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, ACCENT, TEAL, PURPLE,
 )
@@ -69,16 +70,16 @@ def _fi(val: Any, fallback: str = "—") -> str:
 # ── Goal / phase config ────────────────────────────────────────────────────
 
 _GOAL_CFG = {
-    "efficiency": {"icon": "📈", "label": "Efficiency"},
-    "energy":     {"icon": "🔋", "label": "Min Energy"},
-    "cost":       {"icon": "💰", "label": "Min Cost"},
+    "efficiency": {"icon": "trending-up", "label": "Efficiency"},
+    "energy":     {"icon": "battery", "label": "Min Energy"},
+    "cost":       {"icon": "tag", "label": "Min Cost"},
     "life":       {"icon": "⏱️", "label": "Max Life"},
 }
 
 _PHASE_CFG = {
-    "geometry": {"icon": "⭕", "label": "Phase 1", "title": "Geometry",         "sub": "D × N × Pitch"},
-    "pitch":    {"icon": "🌀", "label": "Phase 2", "title": "Pitch Pattern",    "sub": "Inlet/Outlet (optional)"},
-    "drive":    {"icon": "⚙️", "label": "Phase 3", "title": "Drive & Hangers",  "sub": "GBX × BRG × Hangers"},
+    "geometry": {"icon": "", "label": "Phase 1", "title": "Geometry",         "sub": "D × N × Pitch"},
+    "pitch":    {"icon": "swirl", "label": "Phase 2", "title": "Pitch Pattern",    "sub": "Inlet/Outlet (optional)"},
+    "drive":    {"icon": "gear", "label": "Phase 3", "title": "Drive & Hangers",  "sub": "GBX × BRG × Hangers"},
 }
 _PHASE_ORDER = ["geometry", "pitch", "drive"]
 
@@ -425,7 +426,7 @@ class _OptimizerWorker(QObject):
 
 def _goal_pill(key: str, active: bool) -> QPushButton:
     cfg = _GOAL_CFG[key]
-    btn = QPushButton(f"{cfg['icon']} {cfg['label']}")
+    btn = QPushButton(cfg['label'])
     btn.setCheckable(True)
     btn.setChecked(active)
     btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -453,7 +454,7 @@ class _CandidateCard(QFrame):
         border = TEAL if is_top else BORDER
         bg = "rgba(45,212,191,.05)" if is_top else "rgba(0,0,0,.15)"
         self.setStyleSheet(
-            f"QFrame {{" f"background-color: {bg}; border: 1px solid {border}44; border-radius: 8px;" f"}}"
+            f"QFrame {{" f"background-color: {bg}; border: 1px solid {rgba(border, 0.267)}; border-radius: 8px;" f"}}"
         )
         lay = QHBoxLayout(self)
         lay.setContentsMargins(12, 8, 10, 8)
@@ -482,7 +483,7 @@ class _CandidateCard(QFrame):
         self.apply_btn.setStyleSheet(f"""
             QPushButton {{
                 background: transparent; color: {TEAL};
-                border: 1px solid {TEAL}44; border-radius: 6px;
+                border: 1px solid {rgba(TEAL, 0.267)}; border-radius: 6px;
                 padding: 0px 14px; font-size: 16px; font-weight: 700;
             }}
             QPushButton:hover {{ background: rgba(45,212,191,.1); }}
@@ -564,7 +565,7 @@ class AutoOptimizerPanel(QWidget):
         self._body_layout.setSpacing(10)
 
         # Header
-        title = QLabel("✨ Sequential Auto-Optimiser")
+        title = QLabel("Sequential Auto-Optimiser")
         title.setStyleSheet(f"color: {TEXT}; font-size: 18px; font-weight: 800;")
         self._body_layout.addWidget(title)
 
@@ -600,7 +601,7 @@ class AutoOptimizerPanel(QWidget):
         self._phase_btns: dict[str, QPushButton] = {}
         for key in _PHASE_ORDER:
             cfg = _PHASE_CFG[key]
-            btn = QPushButton(f"{cfg['icon']} {cfg['label']}: {cfg['title']}")
+            btn = QPushButton(f"{cfg['label']}: {cfg['title']}")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFixedHeight(30)
             btn.clicked.connect(lambda checked, k=key: self._select_phase(k))
@@ -669,7 +670,7 @@ class AutoOptimizerPanel(QWidget):
         self._phase = phase
         self._style_phase_buttons()
         self._render_phase_content()
-        self._run_btn.setText(f"▶ Run {_PHASE_CFG[phase]['label']}")
+        self._run_btn.setText(f"Run {_PHASE_CFG[phase]['label']}")
 
     def _style_phase_buttons(self) -> None:
         for key, btn in self._phase_btns.items():
@@ -681,7 +682,7 @@ class AutoOptimizerPanel(QWidget):
                 suffix += "  ✓"
             if applied:
                 suffix += "  ●Applied"
-            btn.setText(f"{_PHASE_CFG[key]['icon']} {_PHASE_CFG[key]['label']}: "
+            btn.setText(f"{_PHASE_CFG[key]['label']}: "
                         f"{_PHASE_CFG[key]['title']}{suffix}")
             btn.setStyleSheet(f"""
                 QPushButton {{
@@ -817,7 +818,7 @@ class AutoOptimizerPanel(QWidget):
         status_color = SUCCESS if feasible > 0 else WARNING
         status_text = (
             f"✓ {feasible}/{total_swept} feasible designs found" if feasible > 0
-            else f"⚠ 0/{total_swept} — no fully feasible design"
+            else f"0/{total_swept} — no fully feasible design"
         )
         status_lbl = QLabel(status_text)
         status_lbl.setStyleSheet(
@@ -834,7 +835,7 @@ class AutoOptimizerPanel(QWidget):
             partial = pr["partial"]
             reasons = partial.get("reasons") or []
             banner = QLabel(
-                "⚠ NO FEASIBLE DESIGN FOUND\n"
+                "NO FEASIBLE DESIGN FOUND\n"
                 "No geometry in the search met the requirement. The closest "
                 "attempt is shown below as a diagnostic — it does NOT meet "
                 "the design checks and must not be used as-is:\n"

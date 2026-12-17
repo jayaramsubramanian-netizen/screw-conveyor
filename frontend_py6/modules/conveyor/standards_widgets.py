@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal
 
+from core import icons
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, ACCENT, PURPLE, TEAL,
@@ -58,11 +59,11 @@ def _fi(val: Any, fallback: str = "—") -> str:
 
 
 _STD_DEFS = {
-    "CEMA":   {"flag": "🇺🇸", "label": "CEMA 7th Ed.",
+    "CEMA":   {"flag": "", "label": "CEMA 7th Ed.",
                "desc": "CEMA resistance-factor method. λ multiplier = 1.00 (baseline)."},
-    "DIN":    {"flag": "🇩🇪", "label": "DIN 15262",
+    "DIN":    {"flag": "", "label": "DIN 15262",
                "desc": "German DIN λ-coefficient method. +1% on material λ."},
-    "Custom": {"flag": "⚙️", "label": "Custom",
+    "Custom": {"flag": "", "label": "Custom",
                "desc": "User-defined λ-multiplier — set via Advanced section (λ factor) in Parameters."},
 }
 _STD_ORDER = ["CEMA", "DIN", "Custom"]
@@ -100,7 +101,7 @@ class StdTabsWidget(QWidget):
         self._tab_btns: dict[str, QPushButton] = {}
         for std in _STD_ORDER:
             d = _STD_DEFS[std]
-            btn = QPushButton(f"{d['flag']} {std}")
+            btn = QPushButton(std)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFixedHeight(30)
             btn.clicked.connect(lambda checked, s=std: self._select(s))
@@ -192,7 +193,7 @@ class StdTabsWidget(QWidget):
 
     def _update_info_box(self) -> None:
         d = _STD_DEFS.get(self._active, _STD_DEFS["CEMA"])
-        self._std_label_lbl.setText(f"{d['flag']} {d['label']}")
+        self._std_label_lbl.setText(d['label'])
         self._std_desc_lbl.setText(d["desc"])
 
         active_result = self._multi.get(self._active, {}) or {}
@@ -285,7 +286,7 @@ class StdCompTable(QFrame):
         hdr_lay = QHBoxLayout(hdr)
         hdr_lay.setContentsMargins(12, 0, 12, 0)
         hdr_lay.setSpacing(7)
-        icon = QLabel("📊")
+        icon = QLabel(); icon.setPixmap(icons.pixmap("bar-chart", ACCENT, 16))
         icon.setStyleSheet("font-size: 17px;")
         title = QLabel("STANDARDS COMPARISON")
         title.setStyleSheet(

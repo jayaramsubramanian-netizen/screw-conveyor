@@ -47,6 +47,22 @@ _P = {
     "file-text":      '<path d="M7 3 H14 L19 8 V21 H7 Z M14 3 V8 H19"/><line x1="10" y1="13" x2="16" y2="13"/><line x1="10" y1="17" x2="16" y2="17"/>',
     "gauge":          '<path d="M4 15 A8 8 0 0 1 20 15"/><line x1="12" y1="15" x2="16" y2="10"/><circle cx="12" cy="15" r="1.4" fill="{c}"/>',
     "wrench":         '<path d="M15 6 A4 4 0 1 0 19 10 L13 16 L10 17 L9 20 L4 21 L3 20 L4 15 L7 14 L8 11 Z"/>',
+    "gear":           '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19"/>',
+    "ring":           '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
+    "trending-up":    '<path d="M3 17 L9 11 L13 15 L21 7"/><path d="M15 7 H21 V13"/>',
+    "bar-chart":      '<line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="11" width="3" height="7"/><rect x="11" y="7" width="3" height="11"/><rect x="16" y="13" width="3" height="5"/>',
+    "tag":            '<path d="M3 11 V4 H10 L21 15 L14 22 L3 11 Z"/><circle cx="7.3" cy="7.3" r="1.2" fill="{c}"/>',
+    "shield":         '<path d="M12 3 L20 6 V11 Q20 18 12 21 Q4 18 4 11 V6 Z"/><path d="M9 12 L11 14 L15.5 9.5"/>',
+    "flame":          '<path d="M12 3 Q16 8 13 11 Q12 7 9 9 Q5 13 8 18 A5 5 0 0 0 17 16 Q19 11 14.5 6 Q13 4.5 12 3 Z"/>',
+    "layers":         '<path d="M12 3 L21 8 L12 13 L3 8 Z"/><path d="M3 12 L12 17 L21 12 M3 16 L12 21 L21 16"/>',
+    "link":           '<path d="M9.5 14.5 L14.5 9.5"/><path d="M8 12 L6 14 A3 3 0 0 0 10 18 L12 16"/><path d="M16 8 L18 6 A3 3 0 0 0 14 2 L12 4"/>',
+    "box":            '<path d="M12 3 L20 7 V17 L12 21 L4 17 V7 Z"/><path d="M4 7 L12 11 L20 7 M12 11 V21"/>',
+    "calculator":     '<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="15.01"/>',
+    "battery":        '<rect x="3" y="8" width="15" height="8" rx="1.5"/><line x1="20" y1="11" x2="20" y2="13"/><rect x="5.5" y="10.5" width="7" height="3" fill="{c}" stroke="none"/>',
+    "sparkles":       '<path d="M12 4 L13.2 9 L18 10.5 L13.2 12 L12 17 L10.8 12 L6 10.5 L10.8 9 Z"/><path d="M18 4 L18.6 6 L20.5 6.6 L18.6 7.2 L18 9 L17.4 7.2 L15.5 6.6 L17.4 6 Z"/>',
+    "ruler":          '<rect x="3" y="8" width="18" height="8" rx="1" transform="rotate(0 12 12)"/><line x1="7" y1="8" x2="7" y2="11"/><line x1="11" y1="8" x2="11" y2="11"/><line x1="15" y1="8" x2="15" y2="11"/><line x1="19" y1="8" x2="19" y2="11"/>',
+    "key":            '<circle cx="8" cy="8" r="4"/><path d="M11 11 L20 20 M17 17 L19 15 M15 15 L17 13"/>',
+    "activity":       '<path d="M3 12 H7 L10 4 L14 20 L17 12 H21"/>',
 }
 
 _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '

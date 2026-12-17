@@ -36,6 +36,7 @@ from PySide6.QtGui import (
     QLinearGradient, QRadialGradient,
 )
 
+from core import icons
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, ACCENT, PURPLE, TEAL,
@@ -64,12 +65,12 @@ _FLIGHT_COLOR = ACCENT   # amber — matches JS default (non-process) fill colou
 def _classify_regime(Fr: float) -> tuple[str, str, str]:
     """Returns (name, icon, color_hex)."""
     if Fr < 0.10:
-        return "Sliding", "🔴", DANGER
+        return "Sliding", "●", DANGER
     if Fr < 0.50:
-        return "Rolling", "🟢", SUCCESS
+        return "Rolling", "●", SUCCESS
     if Fr < 2.00:
-        return "Cascading", "🟡", WARNING
-    return "Centrifugal", "🔴", DANGER
+        return "Cascading", "●", WARNING
+    return "Centrifugal", "●", DANGER
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -227,8 +228,7 @@ class ScrewViz2D(QWidget):
         hl.setContentsMargins(12, 0, 12, 0)
         hl.setSpacing(8)
 
-        icon = QLabel("📐")
-        icon.setStyleSheet("font-size: 17px;")
+        icon = QLabel(); icon.setPixmap(icons.pixmap("ruler", ACCENT, 17))
         hl.addWidget(icon)
 
         title_lbl = QLabel(self._title.upper())
@@ -319,7 +319,7 @@ class ScrewViz2D(QWidget):
         fl = QHBoxLayout(footer)
         fl.setContentsMargins(10, 0, 10, 0)
 
-        hint = QLabel("🖱 Scroll to zoom · Drag to pan · ⌂ Reset")
+        hint = QLabel("Scroll to zoom · Drag to pan · Reset")
         hint.setStyleSheet(f"color: #2a4060; font-size: 16px;")
         fl.addWidget(hint)
         fl.addStretch()

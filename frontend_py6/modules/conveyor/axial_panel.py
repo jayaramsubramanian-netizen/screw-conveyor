@@ -46,6 +46,7 @@ from PySide6.QtCore import Qt, Signal
 import pyqtgraph as pg
 
 from core.theme import (
+    rgba,
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, ACCENT, PURPLE, TEAL,
 )
@@ -106,7 +107,7 @@ class AxialProfilePanel(QWidget):
         # ── Header ───────────────────────────────────────────────────────
         hdr = QHBoxLayout()
         hdr.setSpacing(8)
-        title = QLabel("📈  AXIAL PROFILES")
+        title = QLabel("AXIAL PROFILES")
         title.setStyleSheet(
             f"color: {TEXT}; font-size: 17px; font-weight: 700; letter-spacing: .5px;"
         )
@@ -212,7 +213,7 @@ class AxialProfilePanel(QWidget):
         outer.addWidget(self._divider())
 
         defl_hdr = QHBoxLayout()
-        defl_title = QLabel("📐 SHAFT DEFLECTION PROFILE")
+        defl_title = QLabel("SHAFT DEFLECTION PROFILE")
         defl_title.setStyleSheet(
             f"color: {ACCENT}; font-size: 16px; font-weight: 800; letter-spacing: .8px;"
         )
@@ -307,7 +308,7 @@ class AxialProfilePanel(QWidget):
         self._status_lbl.setStyleSheet(f"color: {PRIMARY}; font-size: 16px;")
 
     def set_error(self, message: str) -> None:
-        self._status_lbl.setText(f"⚠ {message}")
+        self._status_lbl.setText(f"{message}")
         self._status_lbl.setStyleSheet(f"color: {DANGER}; font-size: 16px;")
 
     def set_data(self, response: dict) -> None:
@@ -442,9 +443,9 @@ class AxialProfilePanel(QWidget):
             )
 
         for text in insights:
-            box = QLabel(f"⚠ {text}")
+            box = QLabel(f"{text}")
             box.setStyleSheet(
-            f"QWidget {{" f"background-color: rgba(232,160,0,.06); border: 1px solid {WARNING}44; "
+            f"QWidget {{" f"background-color: rgba(232,160,0,.06); border: 1px solid {rgba(WARNING, 0.267)}; "
                 f"border-radius: 5px; padding: 5px 10px; color: {WARNING}; font-size: 16px;" f"}}"
         )
             box.setWordWrap(True)

@@ -159,7 +159,7 @@ class StubShaftPanel(QScrollArea):
                 f"{rgba(DANGER, 0.45)}; border-radius: 6px; padding: 8px 10px;")
             sug = brg.get("adequate")
             self._banner.setText(
-                f"⚠ BEARING TOO SMALL FOR THE SHAFT\n"
+                f"BEARING TOO SMALL FOR THE SHAFT\n"
                 f"The {brg.get('name','selected bearing')} bore is "
                 f"{_f(brg.get('bore_mm'),0)} mm but the shaft seat needs "
                 f"≥ {_f(brg.get('bore_min_mm'),0)} mm. "

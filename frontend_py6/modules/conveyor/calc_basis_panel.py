@@ -44,11 +44,11 @@ pg.setConfigOptions(antialias=True, background=PANEL2, foreground=TEXT3)
 
 
 _SWEEP_DEFS = {
-    "speed":  {"icon": "⚡", "label": "Speed",  "x_label": "RPM",
+    "speed":  {"icon": "zap", "label": "Speed",  "x_label": "RPM",
                "values": [10, 20, 30, 40, 50, 60, 80, 100, 120, 150]},
-    "diam":   {"icon": "⭕", "label": "Diam",   "x_label": "Ø mm",
+    "diam":   {"icon": "", "label": "Diam",   "x_label": "Ø mm",
                "values": [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6]},
-    "length": {"icon": "↔️", "label": "Length", "x_label": "L (m)",
+    "length": {"icon": "", "label": "Length", "x_label": "L (m)",
                "values": [3, 5, 8, 10, 12, 15, 18, 20, 25, 30]},
 }
 
@@ -115,7 +115,7 @@ class ParamSweepWidget(QWidget):
         outer.setContentsMargins(0, 12, 0, 0)
         outer.setSpacing(6)
 
-        title = QLabel("📈 PARAMETRIC SWEEP")
+        title = QLabel("PARAMETRIC SWEEP")
         title.setStyleSheet(
             f"color: {ACCENT}; font-size: 16px; font-weight: 800; letter-spacing: 1px;"
         )
@@ -126,7 +126,7 @@ class ParamSweepWidget(QWidget):
         toggle_row.setSpacing(4)
         self._toggle_btns: dict[str, QPushButton] = {}
         for key, cfg in _SWEEP_DEFS.items():
-            btn = QPushButton(f"{cfg['icon']} {cfg['label']}")
+            btn = QPushButton(cfg['label'])
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFixedHeight(26)
             btn.clicked.connect(lambda checked, k=key: self._select_sweep(k))
@@ -228,7 +228,7 @@ class ParamSweepWidget(QWidget):
             self._plot.setVisible(True)
             self._status_lbl.setText(f"{len(points)} points swept.")
         else:
-            self._status_lbl.setText("⚠ Sweep returned no valid points.")
+            self._status_lbl.setText("Sweep returned no valid points.")
 
     def _cleanup_thread(self) -> None:
         if self._thread is not None:

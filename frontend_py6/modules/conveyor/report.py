@@ -265,7 +265,7 @@ def build_report(payload: dict, results: dict, path: str) -> str:
     if crit or adv:
         story.append(Paragraph("Engineering Notes", st["h2"]))
         for c in crit:
-            story.append(Paragraph(f'<font color="#{_FAIL.hexval()[2:]}">⛔ {c}</font>', st["body"]))
+            story.append(Paragraph(f'<font color="#{_FAIL.hexval()[2:]}">{c}</font>', st["body"]))
         for a in adv:
             story.append(Paragraph(f'<font color="#{_MUTED.hexval()[2:]}">• {a}</font>', st["body"]))
 
