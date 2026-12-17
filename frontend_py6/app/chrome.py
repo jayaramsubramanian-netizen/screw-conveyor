@@ -36,7 +36,9 @@ from core.theme import (
     CALC_TABS, PAGE_META, PAGE_GROUPS,
     TAB_PILL_HEIGHT, TAB_PILL_RADIUS,
     MODULE_PILL_HEIGHT, MODULE_PILL_RADIUS,
+    current_mode,
 )
+from core import icons
 from core.widgets import (
     ColHeader, NavTabButton, ModulePill, KpiChip, fail_warn_badges,
 )
@@ -68,6 +70,7 @@ class AppTitleBar(QFrame):
     """48 px platform bar — brand | module switcher | backend status | PDF."""
 
     pdf_requested = Signal()
+    theme_toggle_requested = Signal()
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
@@ -141,15 +144,32 @@ class AppTitleBar(QFrame):
         backend_lbl.setStyleSheet(f"color: {TEXT3}; font-size: 16px;")
         layout.addWidget(backend_lbl)
 
+        _btn_qss = (
+            f"QPushButton {{"
+            f"background-color: {PANEL2}; color: {TEXT2}; "
+            f"border: 1px solid {BORDER}; border-radius: {MODULE_PILL_RADIUS}px; "
+            f"padding: 0px 14px; font-size: 17px; font-weight: 600;"
+            f"}} QPushButton:hover {{ background-color: {BORDER}; color: {TEXT}; }}"
+        )
+
+        # Dark / light theme toggle (applies on relaunch)
+        _is_dark = current_mode() == "dark"
+        theme_btn = QPushButton("  Light" if _is_dark else "  Dark")
+        theme_btn.setIcon(icons.icon("sun" if _is_dark else "moon", TEXT2, 17))
+        theme_btn.setFixedHeight(MODULE_PILL_HEIGHT)
+        theme_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        theme_btn.setStyleSheet(_btn_qss)
+        theme_btn.setToolTip("Switch to " + ("light" if _is_dark else "dark")
+                             + " theme (relaunches the app)")
+        theme_btn.clicked.connect(self.theme_toggle_requested)
+        layout.addWidget(theme_btn)
+
         # PDF button
-        pdf_btn = QPushButton("⬇  PDF Report")
+        pdf_btn = QPushButton("  PDF Report")
+        pdf_btn.setIcon(icons.icon("file-text", TEXT2, 17))
         pdf_btn.setFixedHeight(MODULE_PILL_HEIGHT)
         pdf_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        pdf_btn.setStyleSheet(
-            f"QFrame {{" f"background-color: {PANEL2}; color: {TEXT2}; "
-            f"border: 1px solid {BORDER}; border-radius: {MODULE_PILL_RADIUS}px; "
-            f"padding: 0px 14px; font-size: 17px; font-weight: 600;" f"}}"
-        )
+        pdf_btn.setStyleSheet(_btn_qss)
         pdf_btn.clicked.connect(self.pdf_requested)
         layout.addWidget(pdf_btn)
 

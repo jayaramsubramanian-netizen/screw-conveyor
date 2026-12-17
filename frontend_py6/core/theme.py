@@ -1,124 +1,175 @@
 """
-theme.py — VECTRIX™ Screw Conveyor Designer
+theme.py — VECTRIX™ design system (dark / light)
 ═══════════════════════════════════════════════════════════════════════════
-Identical palette to the Bucket Elevator app (same source of truth).
-Import from here in every component — never keep a local copy.
+Single source of truth for colour, type and layout tokens.
+
+Colours are served from the ACTIVE palette (dark or light) through the module,
+so `from core.theme import BG` and `theme.BG` both return the current value.
+Because `from … import BG` binds once at import time, a live theme switch is
+applied by persisting the choice and relaunching (see app.shell); on the next
+start every widget reads the new palette. Non-colour tokens (type scale, fonts,
+layout, page metadata) are ordinary module constants.
+
+Professional palette — clear, legible status colours (no washed-out muted
+greys, no saturated 'terminal' text). Inspired by modern engineering tools.
 """
 
-# ── App-wide UI ───────────────────────────────────────────────────────────
-BG        = "#0a1628"
-PANEL     = "#0d1c2e"
-PANEL2    = "#0f2138"
-BORDER    = "#1c3050"
-TEXT      = "#e8f0fa"
-TEXT2     = "#b0c4d8"
-TEXT3     = "#5a7a9a"
-MUTED     = "#5a7a9a"
-PRIMARY   = "#4a9eff"
-SUCCESS   = "#1fb86e"
-WARNING   = "#d98e00"
-DANGER    = "#e05252"
-NONE_C    = "#5a7a9a"
+from __future__ import annotations
 
-# ── Screw conveyor specific ───────────────────────────────────────────────
-ACCENT    = "#e8a000"       # amber — matches HTML app C.accent
+import json
+import os
 
 # ══════════════════════════════════════════════════════════════════════════
-# TYPOGRAPHY SCALE — 16 px floor
+# PALETTES
 # ══════════════════════════════════════════════════════════════════════════
-# Every font-size in the application must come from this scale. 16 px (12 pt)
-# is the MINIMUM readable size for this product: it is used on plant floors
-# and in design offices on scaled displays, and the previous 8-11 px chrome
-# was unreadable at normal viewing distance.
-#
-# Do not write a literal px size in a component. If a new size seems needed,
-# add it here so the scale stays auditable — a regex sweep for
-# `font-size: <n>px` should only ever find these constants.
+# Keys are the legacy constant names so every existing `{BG}` / `{ACCENT}`
+# usage keeps working — they now resolve against whichever palette is active.
 
-FONT_FAMILY      = "Arial, 'Segoe UI', sans-serif"
-FONT_FAMILY_MONO = "'JetBrains Mono', 'Consolas', monospace"
+_DARK = {
+    "BG":        "#0f141b",   # app background — deep slate (not navy-blue)
+    "PANEL":     "#161c25",   # card / surface
+    "PANEL2":    "#1d2530",   # raised surface / row stripe
+    "BORDER":    "#2a3340",   # hairline
+    "TEXT":      "#e6edf3",   # primary text — crisp, high contrast
+    "TEXT2":     "#aab6c4",   # secondary text — still fully legible
+    "TEXT3":     "#6b7785",   # non-text: hairlines, disabled, gridlines
+    "MUTED":     "#6b7785",
+    "NONE_C":    "#6b7785",
+    "PRIMARY":   "#4c8dff",   # primary action / info — clear blue
+    "SUCCESS":   "#2fb24a",   # pass — clean green
+    "WARNING":   "#e0a52e",   # advisory — amber
+    "DANGER":    "#f0545a",   # fail — clear red (not garish)
+    "ACCENT":    "#f0a830",   # brand amber — one accent per container
+    "PROCESS_ACCENT": "#d14b63",  # process modules — refined crimson
+    "PURPLE":    "#a371f7",
+    "TEAL":      "#2dd4bf",
+    "BRAND_RED": "#c0392f",
+}
 
-FS_CAPTION = 16   # smallest permitted — field captions, units, sub-labels
-FS_BODY    = 16   # default body text, table cells, list rows
-FS_LABEL   = 17   # row labels, form labels
-FS_VALUE   = 18   # numeric results in tables/rows
-FS_SUBHEAD = 18   # card titles, section headers
-FS_HEAD    = 20   # panel/column headers
-FS_KPI     = 26   # large KPI numerals
-FS_TITLE   = 22   # module titles
+_LIGHT = {
+    "BG":        "#f4f6f9",
+    "PANEL":     "#ffffff",
+    "PANEL2":    "#eef1f5",
+    "BORDER":    "#d4dbe3",
+    "TEXT":      "#1b2430",
+    "TEXT2":     "#4a5663",
+    "TEXT3":     "#8793a1",
+    "MUTED":     "#8793a1",
+    "NONE_C":    "#8793a1",
+    "PRIMARY":   "#1766d6",
+    "SUCCESS":   "#17833f",
+    "WARNING":   "#9a6a00",
+    "DANGER":    "#d12d33",
+    "ACCENT":    "#b5730a",
+    "PROCESS_ACCENT": "#b23350",
+    "PURPLE":    "#7a3fd6",
+    "TEAL":      "#0f7d72",
+    "BRAND_RED": "#b5362f",
+}
 
-# ══════════════════════════════════════════════════════════════════════════
-# TEXT COLOUR DOCTRINE
-# ══════════════════════════════════════════════════════════════════════════
-# Readable text is TEXT (near-white). Full stop.
-#
-# TEXT2 / TEXT3 / MUTED exist for NON-TEXT roles only: hairlines, disabled
-# states, chart gridlines, placeholder glyphs. They must not be used to
-# de-emphasise words — grey-on-dark at small sizes was the single biggest
-# legibility problem in the previous build.
-#
-# Colour on text carries STATUS and nothing else:
-#     SUCCESS  pass / within limit
-#     WARNING  advisory / approaching limit
-#     DANGER   fail / exceeded
-#     ACCENT   the one accented header per container
-# A value that is merely "less important" stays TEXT and is de-emphasised by
-# size or weight instead.
+_PALETTES = {"dark": _DARK, "light": _LIGHT}
+_COLOR_KEYS = set(_DARK)
 
-# ══════════════════════════════════════════════════════════════════════════
-# BORDER DOCTRINE — one border per container
-# ══════════════════════════════════════════════════════════════════════════
-# A container draws at most ONE border. Children inside it draw none; group
-# them with spacing or a background tint.
-#
-# CRITICAL Qt detail: a stylesheet set on a widget cascades to its children,
-# and TYPE selectors match subclasses — QLabel inherits QFrame, so
-# `QFrame {border: ...}` still borders every label inside. Scope container
-# stylesheets by objectName:
-#
-#     self.setObjectName("myCard")
-#     self.setStyleSheet(f"#myCard {{ border: 1px solid {BORDER}; }}")
-#
-# This is what produces "box in a box" when got wrong.
+# Persisted UI preference — read at import so every `from theme import BG`
+# below picks up the saved palette. A live switch saves the choice and relaunches.
+_SETTINGS_PATH = os.path.join(os.path.expanduser("~"), ".vectrix", "ui.json")
 
-PROCESS_ACCENT = "#c8192e"  # Jayveecons crimson — matches ProcessPage.tsx C.accent.
-                            # The six process modules accent crimson, not amber;
-                            # the conveyor calc page keeps ACCENT. Added here rather
-                            # than kept as a local copy per this module's docstring.
-PURPLE    = "#a78bfa"       # process module results
-TEAL      = "#2dd4bf"       # shaft B / twin-screw colour
-BRAND_RED = "#b5362f"       # VECTRIX platform icon background
 
-STATUS_COLOR = {"ok": SUCCESS, "warn": WARNING, "fail": DANGER, "none": NONE_C}
+def _load_mode() -> str:
+    try:
+        with open(_SETTINGS_PATH, "r", encoding="utf-8") as f:
+            m = json.load(f).get("mode", "dark")
+            return m if m in _PALETTES else "dark"
+    except Exception:
+        return "dark"
+
+
+def save_mode(mode: str) -> None:
+    """Persist the preferred mode (used by the toggle before relaunch)."""
+    try:
+        os.makedirs(os.path.dirname(_SETTINGS_PATH), exist_ok=True)
+        with open(_SETTINGS_PATH, "w", encoding="utf-8") as f:
+            json.dump({"mode": mode}, f)
+    except Exception:
+        pass
+
+
+# Active mode, loaded from the saved preference at import time.
+MODE = _load_mode()
+
+
+def set_mode(mode: str) -> None:
+    """Set the active palette ('dark' | 'light') and persist it."""
+    global MODE
+    MODE = mode if mode in _PALETTES else "dark"
+    save_mode(MODE)
+
+
+def current_mode() -> str:
+    return MODE
+
+
+def palette() -> dict:
+    return _PALETTES.get(MODE, _DARK)
+
+
+def __getattr__(name: str):
+    """Serve colour names from the active palette (PEP 562).
+
+    Lets `from core.theme import BG` and `theme.BG` resolve to the current
+    palette without a module-level global per colour.
+    """
+    if name in _COLOR_KEYS:
+        return _PALETTES[MODE][name]
+    if name == "STATUS_COLOR":
+        p = _PALETTES[MODE]
+        return {"ok": p["SUCCESS"], "warn": p["WARNING"],
+                "fail": p["DANGER"], "none": p["NONE_C"]}
+    raise AttributeError(f"module 'theme' has no attribute {name!r}")
 
 
 def rgba(hex_color: str, alpha: float) -> str:
-    """
-    'rgba(r, g, b, a)' from a '#rrggbb' colour and 0..1 alpha.
+    """'rgba(r, g, b, a)' from '#rrggbb' + 0..1 alpha.
 
-    Qt stylesheets do NOT reliably parse 8-digit '#rrggbbaa' hex — it
-    misreads the bytes (e.g. '#e0525214' renders as an olive colour, not
-    8%-alpha red). Any translucent fill must use this helper, never a
-    concatenated alpha suffix.
+    Qt stylesheets do NOT reliably parse 8-digit '#rrggbbaa' hex (it misreads
+    the bytes), so every translucent fill must use this helper.
     """
     h = hex_color.lstrip("#")
     r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
     a = max(0.0, min(1.0, alpha))
     return f"rgba({r}, {g}, {b}, {a:.3f})"
 
-# ── Page metadata — mirrors App.tsx PAGE_META ─────────────────────────────
+
+# ══════════════════════════════════════════════════════════════════════════
+# TYPOGRAPHY SCALE — 16 px floor (unchanged)
+# ══════════════════════════════════════════════════════════════════════════
+FONT_FAMILY      = "'Inter', 'Segoe UI', Arial, sans-serif"
+FONT_FAMILY_MONO = "'JetBrains Mono', 'Consolas', monospace"
+
+FS_CAPTION = 16
+FS_BODY    = 16
+FS_LABEL   = 17
+FS_VALUE   = 18
+FS_SUBHEAD = 18
+FS_HEAD    = 20
+FS_KPI     = 26
+FS_TITLE   = 22
+
+# ══════════════════════════════════════════════════════════════════════════
+# Page metadata — icon values are ICON NAMES (see core.icons), not emoji.
+# ══════════════════════════════════════════════════════════════════════════
 PAGE_META = {
-    "calc":      {"icon": "🔩", "label": "Screw Conveyor",    "group": "conveyor"},
-    "family":    {"icon": "📊", "label": "Family Designer",   "group": "conveyor"},
-    "feeder":    {"icon": "🎚️", "label": "Feeder / Doser",    "group": "conveyor"},
-    "mixer":     {"icon": "🌀", "label": "Screw Mixer",       "group": "process"},
-    "dryer":     {"icon": "🌡️", "label": "Screw Dryer",       "group": "process"},
-    "cooler":    {"icon": "❄️", "label": "Screw Cooler",      "group": "process"},
-    "separator": {"icon": "🔀", "label": "Separator",          "group": "process"},
-    "reactor":   {"icon": "⚗️", "label": "Screw Reactor",     "group": "process"},
-    "compactor": {"icon": "🗜️", "label": "Compactor",          "group": "process"},
-    "db":        {"icon": "🗄️", "label": "Material Database", "group": "reference"},
-    "help":      {"icon": "📘", "label": "User Manual",       "group": "reference"},
+    "calc":      {"icon": "screw",      "label": "Screw Conveyor",  "group": "conveyor"},
+    "family":    {"icon": "grid",       "label": "Family Designer", "group": "conveyor"},
+    "feeder":    {"icon": "sliders",    "label": "Feeder / Doser",  "group": "conveyor"},
+    "mixer":     {"icon": "swirl",      "label": "Screw Mixer",     "group": "process"},
+    "dryer":     {"icon": "thermometer","label": "Screw Dryer",     "group": "process"},
+    "cooler":    {"icon": "snowflake",  "label": "Screw Cooler",    "group": "process"},
+    "separator": {"icon": "split",      "label": "Separator",       "group": "process"},
+    "reactor":   {"icon": "flask",      "label": "Screw Reactor",   "group": "process"},
+    "compactor": {"icon": "compress",   "label": "Compactor",       "group": "process"},
+    "db":        {"icon": "database",   "label": "Material Database","group": "reference"},
+    "help":      {"icon": "book",       "label": "User Manual",     "group": "reference"},
 }
 
 PAGE_GROUPS = {

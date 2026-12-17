@@ -87,6 +87,7 @@ class ShellWindow(QMainWindow):
         self.top_nav = TopNav()
 
         self.title_bar.pdf_requested.connect(self._on_pdf_requested)
+        self.title_bar.theme_toggle_requested.connect(self._on_theme_toggle)
         self.menu_bar_w.page_changed.connect(self._show_module)
         self.top_nav.tab_changed.connect(self._on_tab_changed)
 
@@ -210,6 +211,35 @@ class ShellWindow(QMainWindow):
         super().closeEvent(event)
 
     # ── misc ──────────────────────────────────────────────────────────────
+
+    def _on_theme_toggle(self) -> None:
+        """Switch dark/light. Colours are baked at import, so persist the
+        choice and relaunch — the app comes back in the new theme."""
+        import os
+        import sys
+        from PySide6.QtWidgets import QMessageBox
+        from core import theme
+
+        new_mode = "light" if theme.current_mode() == "dark" else "dark"
+        theme.save_mode(new_mode)
+
+        resp = QMessageBox.question(
+            self, "Switch theme",
+            f"Switch to the {new_mode} theme?\n\nThe app will relaunch to apply it.",
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Ok,
+        )
+        if resp != QMessageBox.StandardButton.Ok:
+            return
+        # Relaunch this process so every widget rebuilds against the new palette.
+        try:
+            QApplication.quit()
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+        except Exception:
+            # Fallback: ask the user to restart manually.
+            QMessageBox.information(
+                self, "Switch theme",
+                f"Please restart the app to apply the {new_mode} theme.")
 
     def _on_pdf_requested(self) -> None:
         """Generate the PDF design report for the active module and open it.

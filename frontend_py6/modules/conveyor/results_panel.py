@@ -34,7 +34,9 @@ from PySide6.QtGui import QPainter, QColor, QFont, QPen, QBrush
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, ACCENT, PURPLE, TEAL,
+    rgba, FS_CAPTION, FS_BODY,
 )
+from core import icons
 from modules.conveyor.screw_viz import ScrewViz2D
 from modules.conveyor.model_number import generate_model_number
 from modules.conveyor.standards_widgets import StdTabsWidget, StdCompTable
@@ -317,33 +319,48 @@ class WarnsBanner(QWidget):
                 w.deleteLater()
 
         cfg = {
-            "crit": ("❌", DANGER,  "CRITICAL"),
-            "adv":  ("⚠️",  WARNING, "ADVISORY"),
-            "opt":  ("💡", PRIMARY, "OPTIMISE"),
+            "crit": ("alert-octagon",  DANGER,  "CRITICAL"),
+            "adv":  ("alert-triangle", WARNING, "ADVISORY"),
+            "opt":  ("lightbulb",      PRIMARY, "OPTIMISE"),
         }
         any_warn = False
-        for key, (icon, color, label) in cfg.items():
+        for key, (icon_name, color, label) in cfg.items():
             for msg in (warns.get(key) or []):
                 any_warn = True
-                row = QWidget()
+                row = QFrame()
+                row.setObjectName("warnRow")
+                # One border per container, scoped by objectName; a coloured
+                # left bar carries the status, text stays fully readable.
                 row.setStyleSheet(
-            f"QWidget {{" f"background-color: {color}14; "
-                    f"border: 1px solid {color}44; border-radius: 5px;" f"}}"
-        )
-                lay = QHBoxLayout(row)
-                lay.setContentsMargins(8, 5, 8, 5)
-                lay.setSpacing(7)
-
-                tag = QLabel(f"{icon} {label}")
-                tag.setStyleSheet(
-                    f"color: {color}; font-size: 16px; font-weight: 700;"
+                    f"#warnRow {{"
+                    f"  background-color: {rgba(color, 0.10)};"
+                    f"  border: 1px solid {rgba(color, 0.35)};"
+                    f"  border-left: 3px solid {color};"
+                    f"  border-radius: 7px;"
+                    f"}}"
                 )
-                tag.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+                lay = QHBoxLayout(row)
+                lay.setContentsMargins(11, 8, 11, 8)
+                lay.setSpacing(9)
+
+                ico = QLabel()
+                ico.setPixmap(icons.pixmap(icon_name, color, 17))
+                ico.setFixedWidth(20)
+                ico.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
+
+                tag = QLabel(label)
+                tag.setStyleSheet(
+                    f"color: {color}; font-size: {FS_CAPTION}px; font-weight: 800;"
+                    f" letter-spacing: .4px;"
+                )
+                tag.setFixedWidth(88)
+                tag.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
                 txt = QLabel(msg)
-                txt.setStyleSheet(f"color: {color}; font-size: 16px;")
+                txt.setStyleSheet(f"color: {TEXT}; font-size: {FS_BODY}px;")
                 txt.setWordWrap(True)
 
+                lay.addWidget(ico)
                 lay.addWidget(tag)
                 lay.addWidget(txt, 1)
                 self._layout.addWidget(row)
