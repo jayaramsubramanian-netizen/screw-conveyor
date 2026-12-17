@@ -59,9 +59,23 @@ class EngineInput(BaseModel):
     # customer requirement (e.g. 0.75 m/s for coal fines).
     v_tip_limit:    Optional[float] = None
 
-    # Flooded-fill fraction used for motor burnout protection (default 1.0 =
-    # 100% full). The motor is sized to also carry the flooded running load.
-    flood_fill:     float           = 1.0
+    # Flooding transient (P_flooding). A flood is an instantaneous surge, not
+    # a steady duty: if the trough momentarily packs full the screw must
+    # shear/advance a full annulus for the few seconds until it discharges.
+    # Like starting torque it is a short-term peak checked against the motor's
+    # overload capacity, NOT added to the continuous thermal rating.
+    #   flood_fill          geometric fill at flood (1.0 = packed solid)
+    #   flood_mode          "inlet" (floods inlet zone only) | "full" (whole screw)
+    #   flood_length_m      explicit flooded length override (m); None → by mode
+    #   flood_churn_k       churn/drag coefficient = wall-friction × active
+    #                       mass fraction (~0.20 default; raise with test data)
+    #   flood_overload_factor  motor short-term overload multiple available for
+    #                       the transient (breakdown torque; ~2.0 per IEC/NEMA)
+    flood_fill:            float           = 1.0
+    flood_mode:            str             = "inlet"
+    flood_length_m:        Optional[float] = None
+    flood_churn_k:         float           = 0.20
+    flood_overload_factor: float           = 2.0
 
     # Drive train. motor is a model name looked up in the Motor table;
     # drive_config is "gearmotor" | "direct" | "belt"; belt_ratio applies

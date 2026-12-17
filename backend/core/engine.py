@@ -555,6 +555,28 @@ def build_warns(inp: dict, R_partial: dict, mat: dict) -> dict:
     if fill * 100 < 12:
         adv.append(f"Fill fraction {fill*100:.1f}% very low — inefficient operation. Consider smaller diameter.")
 
+    # Flooding transient — the selected motor must ride out the flood peak on
+    # its short-term overload. If the peak exceeds that overload, the motor is
+    # at burnout risk during a flood unless the feed is controlled.
+    fl_r = R_partial.get("flooding", {})
+    if fl_r:
+        demand = fl_r.get("overload_demand", 0)
+        ofac   = fl_r.get("overload_factor", 2.0)
+        if not fl_r.get("ok", True):
+            crit.append(
+                f"Flooding transient demands {demand*100:.0f}% of motor rating "
+                f"(P_flooding={fl_r.get('P_flood_motor_kW',0):.1f} kW over a "
+                f"{fl_r.get('L_flood_m',0):.1f} m {fl_r.get('mode','inlet')} flood) — "
+                f"exceeds the {ofac*100:.0f}% overload. Fit a larger motor "
+                f"(≥{fl_r.get('motor_flood_min_kW',0):.1f} kW) or control the feed to prevent packing."
+            )
+        elif demand > 1.0:
+            adv.append(
+                f"Flooding transient draws {demand*100:.0f}% of motor rating "
+                f"(within the {ofac*100:.0f}% overload) — instantaneous surge, "
+                f"clears as the screw discharges."
+            )
+
     # Energy
     if kWh_t > 2.0:
         adv.append(f"High energy intensity {kWh_t:.2f} kWh/t. Consider larger diameter at lower speed.")
@@ -812,36 +834,60 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     Pt           = Ps / 0.9
     motor_normal = Pt * motor_SF
 
-    # ── Flooded (100% fill) motor protection ─────────────────────
-    # If the conveyor floods — the trough runs completely full instead of at
-    # the metered operating fill — the material load, and the power to turn
-    # it, rise by roughly (flood_fill / operating_fill). A motor sized only
-    # for the metered duty will thermally overload and burn out in that
-    # event. So the motor is also checked against the flooded running power
-    # and the larger requirement governs selection.
-    #
-    # flood_fill defaults to 1.0 (100% full, per typical coal/ATEX specs);
-    # the operating fill is floored so a very underfilled design cannot drive
-    # the multiplier to an absurd value (a design that lean has a flooding
-    # problem the motor alone should not paper over — it is flagged instead).
-    flood_fill   = float(inp.get("flood_fill", 1.0) or 1.0)
-    fill_op      = max(fill_actual, 0.10)
-    flood_ratio  = min(flood_fill / fill_op, 8.0)   # cap at 8× for sizing
-    # Material and incline terms scale with the fuller trough; empty-running
-    # friction (Pe) and the friction adder do not scale with fill.
-    Pm_flood     = Pm * flood_ratio
-    Pi_flood     = Pi * flood_ratio
-    Ps_flood     = (Pe + Pm_flood + Pi_flood) * regime_Ps + Pf
-    Pt_flood     = Ps_flood / 0.9
-    # Flooded case is already the worst load, so a modest margin rather than
-    # the full duty service factor.
-    motor_flooded = Pt_flood * 1.15
+    # ── Flooding transient (P_flooding) ──────────────────────────
+    # A flood is an INSTANTANEOUS/transient event, not a steady duty. If the
+    # trough momentarily packs full — a surge at the inlet, or a start under a
+    # standing column of material — the screw must shear and advance a full
+    # annulus of bulk for the few seconds until it discharges and the retained
+    # volume bleeds back to the metered operating fill. Like starting torque,
+    # this is a short-term PEAK the motor rides out on its overload (breakdown)
+    # capacity; it is NOT added to the continuous thermal rating. It is built
+    # from first principles — volume → weight → churn torque → power — over a
+    # flooded length that defaults to the inlet zone and can be set to the full
+    # screw (discharge-jam case) or overridden directly.
+    omega_flood = 2 * math.pi * N / 60
+    flood_fill  = float(inp.get("flood_fill", 1.0) or 1.0)   # geometric fill (1.0 = packed)
+    flood_mode  = inp.get("flood_mode", "inlet")             # "inlet" | "full"
+    _Lflood_inlet = min(L, 1.5 * P)   # inlet zone ≈ 1.5 × pitch (min outlet-clear convention)
+    if inp.get("flood_length_m"):
+        L_flood = min(L, float(inp["flood_length_m"]))
+    elif flood_mode == "full":
+        L_flood = L
+    else:
+        L_flood = _Lflood_inlet
 
-    # Motor must satisfy BOTH the normal duty (with service factor) and the
-    # flooded condition; the larger governs.
-    motor_rated  = max(motor_normal, motor_flooded)
-    motor_governed_by = "flooded" if motor_flooded > motor_normal else "normal"
+    # 1) Volume of bulk retained over the flooded length — annulus between the
+    #    shaft OD and the screw OD, consistent with the capacity void deduction.
+    V_flood = (math.pi / 4) * D**2 * shaft_area_factor * L_flood * flood_fill
+    # 2) Mass and weight (rho is t/m³ → kg/m³ × 1000).
+    m_flood = V_flood * mat["rho"] * 1000.0
+    W_flood = m_flood * 9.81
+    # 3) Churn/drag torque to rotate the flooded plug: a fraction of the
+    #    retained weight bears frictionally on the trough wall at an effective
+    #    radius.  T = K_churn · W · R_eff, with K_churn = wall-friction coeff
+    #    (coal/steel ≈ 0.5) × the fraction of mass in active rotational drag at
+    #    any instant (≈ 0.3–0.5) ⇒ ≈ 0.20 default; raise with measured data.
+    R_eff   = 0.40 * D
+    K_churn = float(inp.get("flood_churn_k", 0.20) or 0.20)
+    T_flood = K_churn * W_flood * R_eff
+    # 4) Power of the transient, at the screw and referred back to the motor.
+    P_flood_shaft = T_flood * omega_flood / 1000.0          # kW at screw
+    P_flood_motor = P_flood_shaft / 0.9                     # kW at motor
+
+    # Continuous thermal rating is the metered operating duty × service factor.
+    # The flood peak is carried on overload, so it sets only a FLOOR on the
+    # motor: the smallest frame whose short-term overload (breakdown torque,
+    # ~200% of rated per IEC/NEMA, good for the seconds a flood lasts) covers
+    # the peak. The larger of the two governs selection.
+    overload_factor = float(inp.get("flood_overload_factor", 2.0) or 2.0)
+    motor_flood_min = P_flood_motor / overload_factor
+    motor_rated  = max(motor_normal, motor_flood_min)
+    motor_governed_by = "flooding" if motor_flood_min > motor_normal else "normal"
     motor        = nxt_motor(motor_rated)
+
+    # Does the SELECTED motor's overload actually cover the flood peak?
+    flood_overload_demand = P_flood_motor / motor if motor > 0 else 0.0   # × rated
+    flood_ok = flood_overload_demand <= overload_factor
 
     # ── Torque ───────────────────────────────────────────────────
     omega = 2 * math.pi * N / 60
@@ -1089,9 +1135,28 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "Ps": Ps, "Pt": Pt,
             "motor": motor, "motor_rated": motor_rated, "motor_SF": motor_SF,
             "motor_normal": motor_normal,
-            "motor_flooded": motor_flooded,
+            "motor_flood_min": motor_flood_min,
             "motor_governed_by": motor_governed_by,
-            "Ps_flood": Ps_flood, "flood_ratio": flood_ratio,
+        },
+        "flooding": {
+            "transient": True,
+            "mode": flood_mode,
+            "flood_fill": flood_fill,
+            "L_flood_m": L_flood,
+            "L_total_m": L,
+            "V_m3": V_flood,
+            "mass_kg": m_flood,
+            "weight_N": W_flood,
+            "R_eff_m": R_eff,
+            "K_churn": K_churn,
+            "omega_rad_s": omega_flood,
+            "T_Nm": T_flood,
+            "P_flood_kW": P_flood_shaft,          # at the screw shaft
+            "P_flood_motor_kW": P_flood_motor,    # referred to the motor
+            "overload_factor": overload_factor,
+            "motor_flood_min_kW": motor_flood_min,
+            "overload_demand": flood_overload_demand,  # × selected motor rating
+            "ok": flood_ok,
         },
         "tor": {
             "Tr": Tr, "Tr_max": Tr_max, "Ts": Ts,
