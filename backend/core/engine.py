@@ -276,6 +276,114 @@ def critical_speed_IA(I_m4: float, A_m2: float, L_m: float,
     return omega * 60 / (2 * math.pi)
 
 
+def _pipe_for_deflection(Ts, tau_allow, w_nonshaft_N_m, span_m, defl_limit, D,
+                         tors_mm, E=2.1e11, min_wall_mm=6.0):
+    """Size a hollow pipe screw shaft to the deflection limit.
+
+    Called when no standard SOLID bar is stiff enough: a pipe reaches the same
+    (or higher) second moment I at a fraction of the weight, which is how large
+    screws are actually built. Walks candidate ODs upward, solves the bore that
+    just meets the deflection limit (iterating the pipe's own self-weight),
+    enforces a minimum wall and the torsion limit, and returns the first pipe
+    that satisfies both. Reports governed_by so the UI can explain the choice.
+    """
+    start = max(int(tors_mm), int(round(0.20 * D * 1000 / 10) * 10), 60)
+    for od_mm in range(start, int(0.6 * D * 1000) + 10, 10):
+        od = od_mm / 1000.0
+        w = w_nonshaft_N_m
+        id_m = None
+        for _ in range(5):                       # converge on self-weight
+            I_req = 5 * w * span_m ** 4 / (384 * E * defl_limit)
+            rhs = od ** 4 - 64 * I_req / math.pi
+            if rhs <= 0:                         # even a solid of this OD is too soft
+                id_m = None
+                break
+            id_try = rhs ** 0.25
+            max_id = od - 2 * min_wall_mm / 1000.0   # respect minimum wall
+            id_m = min(id_try, max_id)
+            if id_m <= 0.02:
+                id_m = None
+                break
+            A = math.pi / 4 * (od ** 2 - id_m ** 2)
+            w = w_nonshaft_N_m + A * 7850 * 9.81
+        if id_m is None:
+            continue
+        # Torsion check — thicken the wall (reduce bore) if the stiffness-driven
+        # pipe is too thin to carry startup torque.
+        Wt = shaft_wt_pipe(od, id_m)
+        tau = Ts / max(Wt, 1e-12) / 1e6
+        if tau > tau_allow:
+            Wt_req = Ts / (tau_allow * 1e6)
+            id4 = od ** 4 - Wt_req * 16 * od / math.pi
+            if id4 <= 0:
+                continue
+            id_m = min(id_m, id4 ** 0.25)
+        A = math.pi / 4 * (od ** 2 - id_m ** 2)
+        I = math.pi * (od ** 4 - id_m ** 4) / 64
+        w = w_nonshaft_N_m + A * 7850 * 9.81
+        defl = shaft_deflection_I(w, span_m, I)
+        Wt = shaft_wt_pipe(od, id_m)
+        tau = Ts / max(Wt, 1e-12) / 1e6
+        if defl <= defl_limit and tau <= tau_allow:
+            return {"od_mm": float(od_mm), "id_mm": round(id_m * 1000, 0),
+                    "od_m": od, "id_m": id_m, "pipe": True,
+                    "governed_by": "deflection-pipe", "req_mm": tors_mm,
+                    "wall_mm": round((od - id_m) / 2 * 1000, 0),
+                    "tau_act": tau, "sf": tau_allow / max(tau, 0.001),
+                    "deflection": defl}
+    # Nothing within 0.6·D worked — return the largest solid bar as best effort.
+    od_m = SHAFT_STD_MM[-1] / 1000.0
+    w = w_nonshaft_N_m + (math.pi / 4 * od_m ** 2) * 7850 * 9.81
+    return {"od_mm": float(SHAFT_STD_MM[-1]), "id_mm": 0.0, "od_m": od_m,
+            "id_m": 0.0, "pipe": False, "governed_by": "deflection-exceeded",
+            "req_mm": tors_mm,
+            "tau_act": Ts / max(shaft_wt_solid(od_m), 1e-12) / 1e6, "sf": 0.0,
+            "deflection": shaft_deflection_I(w, span_m, math.pi * od_m ** 4 / 64)}
+
+
+def auto_select_shaft_stiff(Ts, tau_allow, w_nonshaft_N_m, span_m, defl_limit, D,
+                            E=2.1e11):
+    """Auto-select a screw shaft satisfying BOTH torsion and deflection.
+
+    The torque-only selector (auto_select_shaft) picks a thin bar for a large
+    screw and then fails the deflection check downstream. This grows the solid
+    bar until deflection passes, and when no listed solid bar is stiff enough,
+    falls back to a deflection-sized pipe. Returns the selection plus the
+    governing criterion (torque / deflection / deflection-pipe).
+    """
+    req_mm = req_shaft_dia(Ts, tau_allow) * 1000.0
+    tors_mm = next((s for s in SHAFT_STD_MM if s >= req_mm), SHAFT_STD_MM[-1])
+
+    def _defl_solid(od_mm):
+        od = od_mm / 1000.0
+        I = math.pi * od ** 4 / 64.0
+        w = w_nonshaft_N_m + (math.pi / 4 * od ** 2) * 7850 * 9.81
+        return shaft_deflection_I(w, span_m, I)
+
+    sel_mm = tors_mm
+    governed = "torque"
+    if defl_limit and defl_limit > 0:
+        picked = False
+        for s in SHAFT_STD_MM:
+            if s < tors_mm:
+                continue
+            if _defl_solid(s) <= defl_limit:
+                sel_mm = s
+                governed = "deflection" if s > tors_mm else "torque"
+                picked = True
+                break
+        if not picked:
+            return _pipe_for_deflection(Ts, tau_allow, w_nonshaft_N_m, span_m,
+                                        defl_limit, D, tors_mm, E)
+    od_m = sel_mm / 1000.0
+    Wt = shaft_wt_solid(od_m)
+    tau_act = Ts / max(Wt, 1e-12) / 1e6
+    return {"od_mm": float(sel_mm), "id_mm": 0.0, "od_m": od_m, "id_m": 0.0,
+            "pipe": False, "governed_by": governed, "req_mm": req_mm,
+            "tau_act": tau_act, "sf": tau_allow / max(tau_act, 0.001),
+            "deflection": _defl_solid(sel_mm)}
+
+
 def hanger_count(L_m: float, D_m: float, mat_abr: str, ang_deg: float) -> dict:
     max_span = 3.6 if D_m >= 0.45 else 3.0 if D_m >= 0.30 else 2.4
     if mat_abr in ("High", "Very High"):
@@ -529,6 +637,36 @@ def build_warns(inp: dict, R_partial: dict, mat: dict) -> dict:
         crit.append(
             f"Shaft shear stress {tau:.1f} MPa exceeds allowable {sallow} MPa. "
             f"Increase shaft diameter or reduce torque."
+        )
+
+    # Shaft deflection (and auto-sizing governance)
+    sh_auto = R_partial.get("shaft_auto", {}) or {}
+    defl_mm = (R_partial.get("deflection", 0) or 0) * 1000
+    defl_lim_mm = (R_partial.get("defl_limit", 0) or 0) * 1000
+    gov = sh_auto.get("governed_by")
+    if R_partial.get("deflection_ok") is False:
+        crit.append(
+            f"Shaft deflection {defl_mm:.2f} mm exceeds the {defl_lim_mm:.2f} mm "
+            f"limit. Use a stiffer (larger/hollow) shaft or add a hanger bearing."
+        )
+    elif gov == "deflection-exceeded":
+        crit.append(
+            "Auto shaft sizing could not meet the deflection limit even with "
+            "the largest section — add a hanger bearing, shorten the span, or "
+            "reduce the screw diameter."
+        )
+    elif gov == "deflection-pipe":
+        adv.append(
+            f"Auto-sized a hollow pipe shaft Ø{sh_auto.get('sel_mm',0):.0f}×"
+            f"{sh_auto.get('wall_mm', 0) or round((sh_auto.get('sel_mm',0)-sh_auto.get('id_mm',0))/2):.0f} mm "
+            f"for stiffness (deflection {sh_auto.get('defl_mm',0):.2f} ≤ "
+            f"{sh_auto.get('defl_limit_mm',0):.2f} mm) — a solid bar could not meet it."
+        )
+    elif gov == "deflection":
+        adv.append(
+            f"Auto shaft upsized to Ø{sh_auto.get('sel_mm',0):.0f} mm for "
+            f"deflection ({sh_auto.get('defl_mm',0):.2f} ≤ "
+            f"{sh_auto.get('defl_limit_mm',0):.2f} mm), beyond the torque requirement."
         )
 
     # Bearing L10
@@ -901,6 +1039,20 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     tau_allow  = temp_correction(inp.get("sallow", 40), temp_c)
     shAuto     = auto_select_shaft(Ts, tau_allow, inp.get("prefer_pipe", False))
 
+    # Deflection-driving load (shaft-independent part) and the deflection
+    # limit, computed up-front so auto mode can size the shaft for STIFFNESS,
+    # not torque alone. These mirror the deflection block below exactly; that
+    # block reuses them so there is a single source of the load.
+    _nturns_e   = L / max(P_eff, 0.01)
+    _ds_e       = D * 0.2
+    _mass_fl    = (_nturns_e * (math.pi / 4) * (D**2 - _ds_e**2) * inp.get("ft", 0.008) * 7850
+                   + math.pi * D * L * 0.75 * 0.004 * 7850)
+    flight_kg_m = _mass_fl / max(L, 0.001)
+    mat_kg_m    = (math.pi / 4) * D**2 * fill_actual * mat["rho"] * 1000
+    w_nonshaft_N_m = (flight_kg_m + mat_kg_m) * 9.81
+    span_m      = hgr["span"]
+    defl_limit  = min(span_m / 300, D / 8)
+
     # Manual override support — mirrors HTML prototype exactly
     shaft_mode = inp.get("shaft_mode", "auto")
     shtype     = inp.get("shtype", "bar")
@@ -914,8 +1066,20 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
         else:
             sh_id_m = 0.0
     else:
-        sh_od_m = shAuto["od_m"]
-        sh_id_m = 0.0   # auto always selects solid bar
+        # Auto mode now sizes for torsion AND deflection, falling back to a
+        # pipe when no standard solid bar is stiff enough (large screws).
+        _ssel = auto_select_shaft_stiff(Ts, tau_allow, w_nonshaft_N_m,
+                                        span_m, defl_limit, D)
+        sh_od_m = _ssel["od_m"]
+        sh_id_m = _ssel["id_m"]          # may be > 0 now (deflection pipe)
+        # Reflect the actual auto selection back into shAuto for display.
+        shAuto = {**shAuto, "sel_mm": _ssel["od_mm"], "od_m": _ssel["od_m"],
+                  "id_mm": _ssel.get("id_mm", 0.0),
+                  "wall_mm": _ssel.get("wall_mm"), "pipe": _ssel["pipe"],
+                  "governed_by": _ssel["governed_by"],
+                  "defl_mm": round(_ssel["deflection"] * 1000, 3),
+                  "defl_limit_mm": round(defl_limit * 1000, 3),
+                  "tau_act": _ssel["tau_act"], "sf": _ssel["sf"]}
 
     # Section modulus Wt and second moment I — hollow if pipe, solid if bar
     if sh_id_m > 0:
@@ -1000,16 +1164,11 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
         }
 
     # ── Deflection & critical speed ──────────────────────────────
+    # Reuses flight_kg_m, mat_kg_m, w_nonshaft_N_m, span_m and defl_limit from
+    # the shaft block above (single source of the load); only the actual
+    # shaft's self-weight is added here now that the section is known.
     shaft_kg_m  = A_shaft * 7850
-    nturns_e    = L / max(P_eff, 0.01)
-    ds_e        = D * 0.2
-    mass        = nturns_e * (math.pi / 4) * (D**2 - ds_e**2) * inp.get("ft", 0.008) * 7850                   + math.pi * D * L * 0.75 * 0.004 * 7850
-    flight_kg_m = mass / max(L, 0.001)
-    mat_kg_m    = (math.pi / 4) * D**2 * fill_actual * mat["rho"] * 1000
-    w_N_m       = (shaft_kg_m + flight_kg_m + mat_kg_m) * 9.81
-    # span_m is the distance between supports — drives deflection, Nc, bearing load
-    # hgr["span"] is already correctly recomputed from user-specified hanger count
-    span_m      = hgr["span"]
+    w_N_m       = w_nonshaft_N_m + shaft_kg_m * 9.81
     impact_f    = 1.5 if calc_wc(mat) > 2 else 1.35 if calc_wc(mat) > 1 else 1.2
     w_end_kN    = w_N_m * L / 2 * impact_f / 1000
     load        = max(inp.get("bload") or w_end_kN, 0.001)
@@ -1017,7 +1176,6 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     nc          = critical_speed_IA(I_shaft, A_shaft, span_m, support=support_cond)
     nc_ratio    = N / max(nc, 1)
     deflection  = shaft_deflection_I(w_N_m, span_m, I_shaft)
-    defl_limit  = min(span_m / 300, D / 8)
     defl_ok     = deflection <= defl_limit
 
     # ── Bearing L10 ─────────────────────────────────────────────
