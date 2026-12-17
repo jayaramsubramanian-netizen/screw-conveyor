@@ -138,6 +138,7 @@ CALC_TABS = [
     {"id": "structural", "label": "Structural"},
     {"id": "stub",       "label": "Stub Shaft"},
     {"id": "drive",      "label": "Drive Train"},
+    {"id": "components", "label": "BOM"},
     {"id": "materials",  "label": "Materials"},
 ]
 
