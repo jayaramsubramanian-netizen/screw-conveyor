@@ -47,7 +47,7 @@ class SeparatorWorkspace(ModuleShell):
     endpoint = "separator"
     meta = ModuleMeta(
         label="Screw Separator",
-        icon="⚖️",
+        icon="split",
         subtitle="Grade efficiency curve · Stokes settling · Axial PSD tracking",
         group="process",
     )
@@ -132,7 +132,7 @@ class SeparatorWorkspace(ModuleShell):
             grid.setColumnStretch(col, 1)
         layout.addWidget(kpi_host)
 
-        summary = Card("📊 Separation Summary")
+        summary = Card("Separation Summary")
         self._r_sep = summary.add_row(ResultRow("Separation eff.", unit="%"))
         self._r_d10 = summary.add_row(ResultRow("d10 out", unit="mm"))
         self._r_d50 = summary.add_row(ResultRow("d50 out", unit="mm"))

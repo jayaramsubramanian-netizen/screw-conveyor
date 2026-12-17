@@ -73,28 +73,28 @@ from modules.base import ModuleWorkspace, ModuleMeta, TabSpec
 # ── Application coverage definitions — ported from APP_DEFS in the .tsx ────
 
 APP_DEFS: dict[str, dict] = {
-    "conv":    {"label": "Conveyor",   "icon": "🔩", "col": PRIMARY,
+    "conv":    {"label": "Conveyor",   "icon": "", "col": PRIMARY,
                 "required": ["rho", "fill_max", "lambda_ref"],
                 "recommended": ["flowability", "abr", "cls", "moist"]},
-    "dry":     {"label": "Dryer",      "icon": "🌡️", "col": PROCESS_ACCENT,
+    "dry":     {"label": "Dryer",      "icon": "", "col": PROCESS_ACCENT,
                 "required": ["rho", "moist", "temp_max"],
                 "recommended": ["fill_max", "flowability"]},
-    "cool":    {"label": "Cooler",     "icon": "❄️", "col": TEAL,
+    "cool":    {"label": "Cooler",     "icon": "", "col": TEAL,
                 "required": ["rho", "temp_max"],
                 "recommended": ["fill_max"]},
-    "mix":     {"label": "Mixer",      "icon": "🌀", "col": PURPLE,
+    "mix":     {"label": "Mixer",      "icon": "", "col": PURPLE,
                 "required": ["rho", "fill_max"],
                 "recommended": ["flowability", "particle_class"]},
-    "sep":     {"label": "Separator",  "icon": "🔀", "col": SUCCESS,
+    "sep":     {"label": "Separator",  "icon": "", "col": SUCCESS,
                 "required": ["rho", "particle_class"],
                 "recommended": ["flowability"]},
-    "react":   {"label": "Reactor",    "icon": "⚗️", "col": PURPLE,
+    "react":   {"label": "Reactor",    "icon": "", "col": PURPLE,
                 "required": ["rho", "temp_max"],
                 "recommended": ["fill_max", "flowability"]},
-    "compact": {"label": "Compactor",  "icon": "🗜️", "col": DANGER,
+    "compact": {"label": "Compactor",  "icon": "", "col": DANGER,
                 "required": ["rho", "bridging_risk"],
                 "recommended": ["fill_max", "flowability"]},
-    "feed":    {"label": "Feeder",     "icon": "⚖️", "col": WARNING,
+    "feed":    {"label": "Feeder",     "icon": "", "col": WARNING,
                 "required": ["rho", "fill_max", "flowability"],
                 "recommended": ["bridging_risk", "cohesion"]},
 }
@@ -161,13 +161,13 @@ def _coverage_detail(mat: dict) -> str:
         miss_rec = [f for f in d["recommended"]
                     if mat.get(f) is None or mat.get(f) == ""]
         if miss_req:
-            lines.append(f"{d['icon']} {d['label']}: REQUIRED missing — "
+            lines.append(f"{d['label']}: REQUIRED missing — "
                          f"{', '.join(miss_req)}")
         elif miss_rec:
-            lines.append(f"{d['icon']} {d['label']}: recommended missing — "
+            lines.append(f"{d['label']}: recommended missing — "
                          f"{', '.join(miss_rec)}")
         else:
-            lines.append(f"{d['icon']} {d['label']}: all required present")
+            lines.append(f"{d['label']}: all required present")
     return "\n".join(lines) or "No applications assigned"
 
 
@@ -407,7 +407,7 @@ class _TablePane(QWidget):
     def set_error(self, msg: str) -> None:
         self._rows = []
         self._table.setRowCount(0)
-        self._count.setText(f"⚠ {msg}")
+        self._count.setText(msg)
         self._count.setStyleSheet(f"color: {DANGER}; font-size: 16px;")
 
     def _apply_filter(self) -> None:
@@ -478,7 +478,7 @@ class DatabaseWorkspace(ModuleWorkspace):
     page_id = "db"
     meta = ModuleMeta(
         label="Material Database",
-        icon="🗄️",
+        icon="database",
         subtitle="Materials · Bearings · Gearboxes · Motors · Drives · Costs",
         group="reference",
     )

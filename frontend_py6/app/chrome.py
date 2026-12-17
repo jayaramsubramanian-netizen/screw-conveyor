@@ -83,11 +83,12 @@ class AppTitleBar(QFrame):
         layout.setSpacing(14)
 
         # Brand icon
-        icon = QLabel("🔩")
+        icon = QLabel()
         icon.setFixedSize(30, 30)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icon.setPixmap(icons.pixmap("screw", "#ffffff", 18))
         icon.setStyleSheet(
-            f"QFrame {{" f"background-color: {BRAND_RED}; border-radius: 7px; font-size: 18px;" f"}}"
+            f"QLabel {{ background-color: {BRAND_RED}; border-radius: 7px; }}"
         )
         layout.addWidget(icon)
 
@@ -115,7 +116,7 @@ class AppTitleBar(QFrame):
         module_layout.setContentsMargins(3, 3, 3, 3)
         module_layout.setSpacing(2)
 
-        sc_pill = ModulePill("🔩", "Screw Conveyor", active=True, enabled=True)
+        sc_pill = ModulePill("screw", "Screw Conveyor", active=True, enabled=True)
         module_layout.addWidget(sc_pill)
 
         badge = QLabel("VECTOMEC™")
@@ -127,7 +128,7 @@ class AppTitleBar(QFrame):
         )
         module_layout.addWidget(badge)
 
-        be_pill = ModulePill("⛏", "Bucket Elevator", active=False, enabled=False)
+        be_pill = ModulePill("box", "Bucket Elevator", active=False, enabled=False)
         be_pill.setToolTip("Launch the Bucket Elevator application separately")
         module_layout.addWidget(be_pill)
 
@@ -237,7 +238,9 @@ class PageMenuBar(QFrame):
 
             for page_id in group["pages"]:
                 meta = PAGE_META[page_id]
-                act = _action(f"{meta['icon']}  {meta['label']}", self)
+                act = _action(meta['label'], self)
+                if meta.get('icon') in icons.available():
+                    act.setIcon(icons.icon(meta['icon'], TEXT2, 16))
                 act.triggered.connect(
                     lambda checked, pid=page_id: self.page_changed.emit(pid)
                 )
@@ -259,9 +262,7 @@ class PageMenuBar(QFrame):
     def set_active_page(self, page_id: str) -> None:
         self._current = page_id
         meta = PAGE_META.get(page_id, {})
-        self._active_lbl.setText(
-            f"{meta.get('icon', '')}  {meta.get('label', page_id)}"
-        )
+        self._active_lbl.setText(meta.get('label', page_id))
 
 
 # ── TopNav ────────────────────────────────────────────────────────────────

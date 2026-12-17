@@ -54,7 +54,7 @@ class ModuleMeta:
     can build the menus without instantiating every workspace at startup.
     """
     label: str                  # "Screw Mixer"
-    icon: str = ""              # "🌀"
+    icon: str = ""              # icon name, e.g. "swirl"
     subtitle: str = ""          # one-line description under the title
     group: str = "process"      # menu grouping: conveyor | process | reference
     accent: str | None = None   # override the group's accent colour
@@ -79,7 +79,7 @@ class ModuleWorkspace(QWidget):
 
         class ManualWorkspace(ModuleWorkspace):
             page_id = "help"
-            meta = ModuleMeta(label="Manual", icon="📖", group="reference")
+            meta = ModuleMeta(label="Manual", icon="book", group="reference")
 
             def __init__(self, parent=None):
                 super().__init__(parent)

@@ -41,7 +41,7 @@ class CompactorWorkspace(ModuleShell):
     endpoint = "compactor"
     meta = ModuleMeta(
         label="Screw Compactor",
-        icon="🗜️",
+        icon="compress",
         subtitle="Janssen back-pressure · Power-law compaction · Plug risk",
         group="process",
     )
@@ -117,7 +117,7 @@ class CompactorWorkspace(ModuleShell):
             grid.setColumnStretch(col, 1)
         layout.addWidget(kpi_host)
 
-        summary = Card("📊 Compaction Summary")
+        summary = Card("Compaction Summary")
         self._r_rho_in = summary.add_row(ResultRow("ρ in", unit="t/m³"))
         self._r_rho_out = summary.add_row(ResultRow("ρ out", unit="t/m³"))
         self._r_cr = summary.add_row(ResultRow("CR"))
@@ -162,7 +162,7 @@ class CompactorWorkspace(ModuleShell):
             col=DANGER if plugging else WARNING,
         )
         self._kpi_plug.set_value(
-            "⚠ HIGH" if plugging else "✓ OK",
+            "HIGH" if plugging else "OK",
             ok=None if plugging is None else not plugging,
         )
 

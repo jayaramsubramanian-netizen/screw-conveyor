@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QObject, QThread, Signal
 
+from core import icons
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, TEAL, PURPLE, PROCESS_ACCENT,
@@ -446,7 +447,7 @@ class WarningsPanel(QWidget):
     _STYLES = (
         ("crit", DANGER,  "rgba(224,82,82,0.08)",  "✗ [CRITICAL] "),
         ("adv",  WARNING, "rgba(217,142,0,0.07)",  "▲ [ADVISORY] "),
-        ("opt",  TEAL,    "rgba(45,212,191,0.07)", "💡 "),
+        ("opt",  TEAL,    "rgba(45,212,191,0.07)", "◆ [OPTIMISE] "),
     )
 
     def __init__(self, parent: Optional[QWidget] = None):
@@ -541,7 +542,7 @@ class ErrorBanner(QFrame):
 
     def set_message(self, msg: Optional[str]) -> None:
         if msg:
-            self._lbl.setText(f"⚠️  {msg}")
+            self._lbl.setText(msg)
             self.setVisible(True)
         else:
             self.setVisible(False)
@@ -565,8 +566,15 @@ class EmptyState(QWidget):
         layout.setContentsMargins(40, 40, 40, 40)
         layout.setSpacing(8)
 
+        ico = QLabel()
+        if icon in icons.available():
+            ico.setPixmap(icons.pixmap(icon, PROCESS_ACCENT, 40))
+        else:
+            ico.setText(icon); ico.setStyleSheet("font-size: 36px;")
+        ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(ico, 0, Qt.AlignmentFlag.AlignHCenter)
+
         for text, qss in (
-            (icon, "font-size: 36px;"),
             (name, f"color: {PROCESS_ACCENT}; font-size: 17px; font-weight: 700;"),
             (desc, f"color: {MUTED}; font-size: 16px;"),
             ("Configure inputs → click Run Calculation",
@@ -669,10 +677,12 @@ class ModuleShell(ModuleWorkspace):
 
         head = QVBoxLayout()
         head.setSpacing(3)
-        icon_lbl = QLabel(icon)
-        icon_lbl.setStyleSheet(
-            f"QFrame {{" "font-size: 20px; border: none;" f"}}"
-        )
+        icon_lbl = QLabel()
+        if icon in icons.available():
+            icon_lbl.setPixmap(icons.pixmap(icon, PROCESS_ACCENT, 20))
+        else:
+            icon_lbl.setText(icon)
+            icon_lbl.setStyleSheet("font-size: 20px; border: none;")
         title_lbl = QLabel(title.upper())
         title_lbl.setStyleSheet(
             f"QFrame {{" f"color: {PROCESS_ACCENT}; font-size: 17px; font-weight: 800; "

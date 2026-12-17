@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QRect, QRectF
 from PySide6.QtGui import QPainter, QColor, QFont, QPen
 
+from core import icons
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER,
@@ -145,7 +146,9 @@ class ModulePill(QPushButton):
         enabled: bool = True,
         parent: Optional[QWidget] = None,
     ):
-        super().__init__(f"{icon}  {label}", parent)
+        super().__init__(f"  {label}", parent)
+        if icon in icons.available():
+            self.setIcon(icons.icon(icon, "#ffffff" if active else TEXT3, 16))
         self.setEnabled(enabled)
         self.setFixedHeight(MODULE_PILL_HEIGHT)
         self.setCursor(

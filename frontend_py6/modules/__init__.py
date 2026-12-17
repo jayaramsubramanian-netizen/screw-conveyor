@@ -30,7 +30,7 @@ Layout
         │   └── model_number.py     VM-series model string
         ├── process/            the six process-equipment modules
         │   ├── common.py           ModuleShell + Field/KpiCard/ResultRow/…
-        │   ├── mixer/workspace.py  ✅ done
+        │   ├── mixer/workspace.py  [done]
         │   ├── dryer/  cooler/  reactor/       ← each also needs axial_chart
         │   └── separator/  compactor/
         ├── family/             Family Designer

@@ -150,7 +150,7 @@ class MixerWorkspace(ModuleShell):
     endpoint = "mixer"
     meta = ModuleMeta(
         label="Screw Mixer",
-        icon="🌀",
+        icon="swirl",
         subtitle="Newton number · Lacey index · Axial Dispersion Model · Flow regime",
         group="process",
     )
@@ -187,10 +187,10 @@ class MixerWorkspace(ModuleShell):
         self._mtype = Field(
             "Mixer type", "ribbon",
             options=[
-                ("ribbon", "🎗️ Ribbon — axial transport"),
-                ("paddle", "🏓 Paddle — radial mixing"),
-                ("plough", "🔱 Plough/Shovel — intensive"),
-                ("screw",  "🔩 Screw — conveying"),
+                ("ribbon", "Ribbon — axial transport"),
+                ("paddle", "Paddle — radial mixing"),
+                ("plough", "Plough/Shovel — intensive"),
+                ("screw",  "Screw — conveying"),
             ],
         )
         self._mode = Field(
@@ -257,7 +257,7 @@ class MixerWorkspace(ModuleShell):
         pair_row.setContentsMargins(0, 0, 0, 0)
         pair_row.setSpacing(10)
 
-        kin = Card("⚙️ Mixing Kinetics")
+        kin = Card("Mixing Kinetics")
         self._r_keff   = kin.add_row(ResultRow("k_eff (mixing rate)", unit="1/s"))
         self._r_lacey  = kin.add_row(ResultRow("Lacey M (classical)", unit="%"))
         self._r_adm    = kin.add_row(ResultRow("Lacey M (ADM)", unit="%"))
@@ -266,7 +266,7 @@ class MixerWorkspace(ModuleShell):
         self._r_tres   = kin.add_row(ResultRow("t_res", unit="s"))
         pair_row.addWidget(kin, 1)
 
-        pwr = Card("💡 Power & Structure")
+        pwr = Card("Power & Structure")
         self._r_power  = pwr.add_row(ResultRow("Power", unit="kW"))
         self._r_torque = pwr.add_row(ResultRow("Torque", unit="Nm"))
         self._r_ne     = pwr.add_row(ResultRow("Newton Ne"))
@@ -277,7 +277,7 @@ class MixerWorkspace(ModuleShell):
         layout.addWidget(pair)
 
         # Design check
-        chk = Card("📋 Design Check")
+        chk = Card("Design Check")
         self._r_fill    = chk.add_row(ResultRow("Fill vs max"))
         self._r_regime  = chk.add_row(ResultRow("Regime"))
         self._r_mode    = chk.add_row(ResultRow("Mode"))

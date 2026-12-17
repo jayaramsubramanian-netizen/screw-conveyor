@@ -65,7 +65,7 @@ class FeederWorkspace(ModuleShell):
     endpoint = "feeder"
     meta = ModuleMeta(
         label="Feeder / Doser",
-        icon="🎚️",
+        icon="sliders",
         subtitle="K-factor · Turndown · CV% accuracy · Hopper interface · LIW sizing",
         group="conveyor",
     )
@@ -121,17 +121,17 @@ class FeederWorkspace(ModuleShell):
         self._fMode = Field(
             "Control mode", "volumetric",
             options=[
-                ("volumetric", "📦 Volumetric — RPM controls Q (±2–5%)"),
-                ("liw",        "⚖️ Loss-in-Weight — gravimetric (±0.5%)"),
+                ("volumetric", "Volumetric — RPM controls Q (±2–5%)"),
+                ("liw",        "Loss-in-Weight — gravimetric (±0.5%)"),
             ],
         )
         self._fDrive = Field(
             "Drive type", "servo",
             options=[
-                ("servo",   "🎯 Servo — highest accuracy"),
-                ("vfd",     "⚡ VFD/AC — standard"),
-                ("stepper", "🔩 Stepper — digital positioning"),
-                ("dc",      "🔋 DC drive — low cost"),
+                ("servo",   "Servo — highest accuracy"),
+                ("vfd",     "VFD/AC — standard"),
+                ("stepper", "Stepper — digital positioning"),
+                ("dc",      "DC drive — low cost"),
             ],
         )
         layout.addWidget(self._fMode)
@@ -162,7 +162,7 @@ class FeederWorkspace(ModuleShell):
         fill = self._fFill.value()
         if fill > 0.60:
             self._flood_warn.setText(
-                f"⚠ Fill {fill * 100:.0f}% > 60% — flood risk with "
+                f"Fill {fill * 100:.0f}% > 60% — flood risk with "
                 f"free-flowing materials"
             )
             self._flood_warn.setVisible(True)
@@ -222,7 +222,7 @@ class FeederWorkspace(ModuleShell):
         cgrid.setColumnStretch(0, 1)
         cgrid.setColumnStretch(1, 1)
 
-        flow = Card("📊 Flow Range")
+        flow = Card("Flow Range")
         self._r_qmin = flow.add_row(ResultRow("Q_min", unit="t/h"))
         self._r_qmax = flow.add_row(ResultRow("Q_max", unit="t/h"))
         self._r_qtgt = flow.add_row(ResultRow("Q_target", unit="t/h"))
@@ -233,7 +233,7 @@ class FeederWorkspace(ModuleShell):
         self._r_turn = flow.add_row(ResultRow("Turndown"))
         cgrid.addWidget(flow, 0, 0)
 
-        acc = Card("🎯 K-factor & Accuracy")
+        acc = Card("K-factor & Accuracy")
         self._r_kbase = acc.add_row(ResultRow("K_base (flowability)"))
         self._r_kfill = acc.add_row(ResultRow("K_fill (correction)"))
         self._r_kfac = acc.add_row(ResultRow("K_factor (total)"))
@@ -248,7 +248,7 @@ class FeederWorkspace(ModuleShell):
         acc.add_widget(self._acc_class)
         cgrid.addWidget(acc, 0, 1)
 
-        pwr = Card("⚡ Power & Drive")
+        pwr = Card("Power & Drive")
         self._r_pe = pwr.add_row(ResultRow("P friction", unit="kW"))
         self._r_pmat = pwr.add_row(ResultRow("P material", unit="kW"))
         self._r_pshaft = pwr.add_row(ResultRow("P shaft", unit="kW"))
@@ -259,7 +259,7 @@ class FeederWorkspace(ModuleShell):
         self._r_ld = pwr.add_row(ResultRow("L/D ratio"))
         cgrid.addWidget(pwr, 1, 0)
 
-        hop = Card("🪣 Hopper Interface")
+        hop = Card("Hopper Interface")
         self._r_outlet = hop.add_row(ResultRow("Min outlet size", unit="m"))
         self._r_hangle = hop.add_row(ResultRow("Hopper angle", unit="°"))
         self._r_mfangle = hop.add_row(
@@ -272,11 +272,11 @@ class FeederWorkspace(ModuleShell):
         self._r_starve = hop.add_row(ResultRow("Starve risk"))
         cgrid.addWidget(hop, 1, 1)
 
-        ctl = Card("🎛️ Control Sizing")
+        ctl = Card("Control Sizing")
         self._r_dqdn = ctl.add_row(ResultRow("dQ/dN", unit="t/h/RPM"))
         self._r_rpmres = ctl.add_row(ResultRow("RPM resolution", unit="%/RPM"))
         self._r_ctlok = ctl.add_row(ResultRow("Control OK"))
-        self._liw_head = QLabel("⚖️ LIW LOAD CELL")
+        self._liw_head = QLabel("LIW LOAD CELL")
         self._liw_head.setStyleSheet(
             f"QFrame {{" f"color: {TEAL}; font-size: 16px; font-weight: 700; border: none;" f"}}"
         )
@@ -286,7 +286,7 @@ class FeederWorkspace(ModuleShell):
         self._r_tare = ctl.add_row(ResultRow("Tare weight", unit="kg"))
         cgrid.addWidget(ctl, 2, 0)
 
-        dwn = Card("🔁 Downstream Matching")
+        dwn = Card("Downstream Matching")
         self._r_vax = dwn.add_row(ResultRow("V axial", unit="m/s"))
         self._r_slip = dwn.add_row(ResultRow("Slip factor S"))
         self._r_cycle = dwn.add_row(ResultRow("Process cycle"))
@@ -378,11 +378,11 @@ class FeederWorkspace(ModuleShell):
         )
         flood = r.get("flood_risk")
         self._r_flood.set_value(
-            "⚠ YES" if flood else "No ✓", ok=None if flood is None else not flood,
+            "YES" if flood else "No", ok=None if flood is None else not flood,
         )
         starve = r.get("starve_risk")
         self._r_starve.set_value(
-            "⚠ YES" if starve else "No ✓",
+            "YES" if starve else "No",
             ok=None if starve is None else not starve,
         )
 

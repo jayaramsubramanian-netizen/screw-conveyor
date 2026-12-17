@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QObject, QThread, Signal
 from PySide6.QtGui import QColor
 
+from core import icons
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
     PRIMARY, SUCCESS, WARNING, DANGER, TEAL, PURPLE, PROCESS_ACCENT,
@@ -168,7 +169,7 @@ class FamilyWorkspace(ModuleWorkspace):
     page_id = "family"
     meta = ModuleMeta(
         label="Family Designer",
-        icon="📊",
+        icon="grid",
         subtitle="D × L × N matrix generator · capacity and energy maps",
         group="conveyor",
     )
@@ -209,10 +210,7 @@ class FamilyWorkspace(ModuleWorkspace):
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(0)
 
-        icon = QLabel("📊")
-        icon.setStyleSheet(
-            f"QFrame {{" "font-size: 20px; border: none;" f"}}"
-        )
+        icon = QLabel(); icon.setPixmap(icons.pixmap("grid", ACCENT, 20))
         title = QLabel("FAMILY DESIGNER")
         title.setStyleSheet(
             f"QFrame {{" f"color: {PROCESS_ACCENT}; font-size: 17px; font-weight: 800; "
@@ -252,7 +250,7 @@ class FamilyWorkspace(ModuleWorkspace):
         self._run_btn.clicked.connect(self.generate)
         layout.addWidget(self._run_btn)
 
-        self._export_btn = QPushButton("⬇  EXPORT CSV")
+        self._export_btn = QPushButton("EXPORT CSV")
         self._export_btn.setFixedHeight(26)
         self._export_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._export_btn.setEnabled(False)

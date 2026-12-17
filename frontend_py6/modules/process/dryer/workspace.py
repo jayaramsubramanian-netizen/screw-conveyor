@@ -41,7 +41,7 @@ class DryerWorkspace(ModuleShell):
     endpoint = "dryer"
     meta = ModuleMeta(
         label="Screw Dryer",
-        icon="🌡️",
+        icon="thermometer",
         subtitle="LMTD heat transfer · Two-phase drying kinetics · D_factor scale correction",
         group="process",
     )
@@ -131,7 +131,7 @@ class DryerWorkspace(ModuleShell):
             grid.setColumnStretch(col, 1)
         layout.addWidget(kpi_host)
 
-        summary = Card("📊 Drying Summary")
+        summary = Card("Drying Summary")
         self._r_min = summary.add_row(ResultRow("Moisture in", unit="%"))
         self._r_mout = summary.add_row(ResultRow("Moisture out", unit="%"))
         self._r_target = summary.add_row(ResultRow("Target", unit="%"))

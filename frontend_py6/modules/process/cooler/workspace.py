@@ -36,7 +36,7 @@ class CoolerWorkspace(ModuleShell):
     endpoint = "cooler"
     meta = ModuleMeta(
         label="Screw Cooler",
-        icon="❄️",
+        icon="snowflake",
         subtitle="NTU-effectiveness · Moving-bed correction · Composite wall resistance",
         group="process",
     )
@@ -119,7 +119,7 @@ class CoolerWorkspace(ModuleShell):
             grid.setColumnStretch(col, 1)
         layout.addWidget(kpi_host)
 
-        summary = Card("📊 Cooling Summary")
+        summary = Card("Cooling Summary")
         self._r_tin = summary.add_row(ResultRow("T material in", unit="°C"))
         self._r_tout = summary.add_row(ResultRow("T material out", unit="°C"))
         self._r_target = summary.add_row(ResultRow("Target", unit="°C"))

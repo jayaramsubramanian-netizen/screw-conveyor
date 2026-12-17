@@ -83,7 +83,7 @@ class CalibrationChart(QFrame):
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(6)
 
-        title = QLabel("📈 N VS Q CALIBRATION CURVE")
+        title = QLabel("N VS Q CALIBRATION CURVE")
         title.setStyleSheet(
             f"QFrame {{" f"color: {PROCESS_ACCENT}; font-size: 16px; font-weight: 700; "
             f"letter-spacing: 0.10em; border: none; "

@@ -82,7 +82,7 @@ class ManualWorkspace(ModuleWorkspace):
     page_id = "help"
     meta = ModuleMeta(
         label="User Manual",
-        icon="📘",
+        icon="book",
         subtitle="VECTRIX™ engineering reference",
         group="reference",
     )
@@ -131,7 +131,7 @@ class ManualWorkspace(ModuleWorkspace):
             "Install it with:   pip install PySide6-Addons\n"
             "…or open the manual in your browser:"
         )
-        btn = QPushButton("📘  OPEN MANUAL IN BROWSER")
+        btn = QPushButton("OPEN MANUAL IN BROWSER")
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setFixedHeight(30)
         btn.setStyleSheet(f"""

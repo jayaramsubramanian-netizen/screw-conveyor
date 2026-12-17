@@ -55,7 +55,7 @@ class ReactorWorkspace(ModuleShell):
     endpoint = "reactor"
     meta = ModuleMeta(
         label="Screw Reactor",
-        icon="⚗️",
+        icon="flask",
         subtitle="Arrhenius kinetics · Damköhler number · ADM RTD correction",
         group="process",
     )
@@ -154,7 +154,7 @@ class ReactorWorkspace(ModuleShell):
             grid.setColumnStretch(col, 1)
         layout.addWidget(kpi_host)
 
-        summary = Card("📊 Reactor Summary")
+        summary = Card("Reactor Summary")
         self._r_conv = summary.add_row(ResultRow("Conversion X", unit="%"))
         self._r_da = summary.add_row(ResultRow("Damköhler Da"))
         self._r_pe = summary.add_row(ResultRow("Peclet number"))
