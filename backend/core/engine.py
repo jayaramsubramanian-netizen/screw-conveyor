@@ -1051,7 +1051,12 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     mat_kg_m    = (math.pi / 4) * D**2 * fill_actual * mat["rho"] * 1000
     w_nonshaft_N_m = (flight_kg_m + mat_kg_m) * 9.81
     span_m      = hgr["span"]
-    defl_limit  = min(span_m / 300, D / 8)
+    # Deflection must stay below the radial clearance or the screw rubs the
+    # trough; the classic span/300 beam limit is the other cap. (Previously
+    # min(span/300, D/8), where D/8 was far larger than the clearance and let
+    # a shaft that would physically contact the trough pass.)
+    _radial_clear_m = max(0.001, float(inp.get("radial_clear_mm", 6.0) or 6.0) / 1000.0)
+    defl_limit  = min(span_m / 300, _radial_clear_m)
 
     # Manual override support — mirrors HTML prototype exactly
     shaft_mode = inp.get("shaft_mode", "auto")

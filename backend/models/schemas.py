@@ -20,6 +20,7 @@ class EngineInput(BaseModel):
     N:              float = Field(60.0, ge=5.0,  le=300.0, description="Speed [RPM]")
     P:              float = Field(0.3,  ge=0.05, le=2.0,   description="Body pitch [m]")
     ang:            float = Field(0.0,  ge=-20,  le=45,    description="Inclination angle [°]")
+    radial_clear_mm: float = Field(6.0, ge=1.0,  le=50.0,  description="Radial clearance screw↔trough [mm]; caps allowable deflection")
 
     # Process
     mat:            str   = Field("Cement", description="Material name (must exist in DB)")
