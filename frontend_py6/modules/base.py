@@ -40,7 +40,7 @@ Both default to no-ops. A module that needs neither implements neither.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Sequence
+from typing import Optional, Sequence
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
@@ -168,6 +168,11 @@ class ModuleWorkspace(QWidget):
 
     def receive_payload(self, payload: dict) -> None:
         """Accept inputs handed over by another module. No-op by default."""
+
+    def report_context(self) -> Optional[dict]:
+        """Inputs + results for a PDF report, or None if this module has no
+        report. Override to return {"payload": {...}, "results": {...}}."""
+        return None
 
     # ── optional tab strip ────────────────────────────────────────────────
 

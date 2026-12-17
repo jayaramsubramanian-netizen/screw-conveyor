@@ -419,3 +419,10 @@ class ConveyorWorkspace(ModuleWorkspace):
 
     def current_results(self) -> dict:
         return self._last_results
+
+    def report_context(self) -> Optional[dict]:
+        """Inputs + results for the PDF report. None until a calc has run."""
+        if not self._last_results:
+            return None
+        return {"payload": self._sidebar.get_payload(),
+                "results": self._last_results}

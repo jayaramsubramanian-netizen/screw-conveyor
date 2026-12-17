@@ -212,4 +212,61 @@ class ShellWindow(QMainWindow):
     # ── misc ──────────────────────────────────────────────────────────────
 
     def _on_pdf_requested(self) -> None:
-        print("[PDF Report] matplotlib report generator — to be wired.")
+        """Generate the PDF design report for the active module and open it.
+
+        Pulls inputs+results from the active workspace's report_context()
+        (None for modules without a report, or before any calc has run), lets
+        the user choose a destination, renders via report.py, then opens the
+        file in the OS default viewer.
+        """
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+        ctx = self._active.report_context() if self._active is not None else None
+        if not ctx:
+            QMessageBox.information(
+                self, "PDF Report",
+                "Run a calculation first — there's no design to report yet.")
+            return
+
+        # Default filename from the model number when available.
+        default_name = "ScrewConveyor_Report.pdf"
+        try:
+            from modules.conveyor.model_number import generate_model_number
+            mn = generate_model_number(ctx["results"]).full_string
+            if mn:
+                default_name = f"{mn.replace('/', '-').replace(' ', '_')}.pdf"
+        except Exception:
+            pass
+
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Design Report", default_name, "PDF files (*.pdf)")
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+
+        try:
+            from modules.conveyor.report import build_report
+            build_report(ctx["payload"], ctx["results"], path)
+        except Exception as exc:  # pragma: no cover - surfaced to the user
+            QMessageBox.critical(self, "PDF Report",
+                                 f"Could not generate the report:\n{exc}")
+            return
+
+        self._open_file(path)
+
+    @staticmethod
+    def _open_file(path: str) -> None:
+        """Open a file in the OS default application, cross-platform."""
+        import os
+        import subprocess
+        import sys
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(path)  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", path])
+            else:
+                subprocess.Popen(["xdg-open", path])
+        except Exception:
+            pass

@@ -16,4 +16,5 @@ PySide6-Addons>=6.7.0  # QWebEngineView — renders the manual (modules/manual).
 pyqtgraph>=0.13.7      # interactive charts (line, bar, regime map)
 numpy>=1.26.0          # pyqtgraph dependency + engineering arrays
 matplotlib>=3.9.0      # PDF report figure generation only
+reportlab>=4.0.0       # PDF design report (modules/conveyor/report.py)
 requests>=2.32.0       # HTTP calls to FastAPI backend
