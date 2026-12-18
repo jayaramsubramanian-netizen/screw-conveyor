@@ -384,6 +384,62 @@ def auto_select_shaft_stiff(Ts, tau_allow, w_nonshaft_N_m, span_m, defl_limit, D
             "deflection": _defl_solid(sel_mm)}
 
 
+def outlet_layout(L: float, P: float, n_outlets: int = 1,
+                  n_doors: int = 0) -> dict:
+    """Place discharge outlets and inspection doors along the trough and check
+    the CEMA clear-distance rule.
+
+    Rule: the clear (edge-to-edge) distance between adjacent discharge outlets
+    must be at least 1.5 × pitch so the flights can re-establish flow between
+    them. Outlets are taken as one-pitch openings; they sit between a feed zone
+    at the inlet (~1.5 P) and an end clearance (~1 P). Inspection doors default
+    to roughly one per 2 m and must stay within reach (≤ 3 m spacing).
+    """
+    P = max(P, 1e-6)
+    inlet_zone = 1.5 * P
+    end_zone = 1.0 * P
+    usable = max(0.0, L - inlet_zone - end_zone)
+    w_out = 1.0 * P                      # outlet opening ≈ one pitch
+    min_gap = 1.5 * P                    # required clear distance
+    n = max(1, int(n_outlets or 1))
+
+    if n == 1:
+        centers = [max(0.0, L - end_zone - w_out / 2)]
+        clear_gap = None
+        gap_ok = True
+        required_L = w_out
+    else:
+        required_L = n * w_out + (n - 1) * min_gap
+        c2c = (usable - w_out) / (n - 1) if usable > w_out else 0.0
+        centers = [inlet_zone + w_out / 2 + i * c2c for i in range(n)]
+        clear_gap = c2c - w_out
+        gap_ok = clear_gap >= min_gap - 1e-6
+    fits = required_L <= usable + 1e-6
+
+    doors = int(n_doors or 0)
+    if doors <= 0:
+        doors = max(1, round(L / 2.0))   # ~1 per 2 m when not specified
+    door_spacing = L / (doors + 1)
+    door_positions = [door_spacing * (i + 1) for i in range(doors)]
+    door_ok = door_spacing <= 3.0 + 1e-6
+
+    return {
+        "n_outlets": n,
+        "outlet_centers_m": [round(c, 3) for c in centers],
+        "outlet_width_m": round(w_out, 3),
+        "clear_gap_m": round(clear_gap, 3) if clear_gap is not None else None,
+        "min_gap_m": round(min_gap, 3),
+        "gap_ok": gap_ok and fits,
+        "fits": fits,
+        "required_L_m": round(required_L, 3),
+        "usable_L_m": round(usable, 3),
+        "n_doors": doors,
+        "door_positions_m": [round(d, 3) for d in door_positions],
+        "door_spacing_m": round(door_spacing, 3),
+        "door_ok": door_ok,
+    }
+
+
 def hanger_count(L_m: float, D_m: float, mat_abr: str, ang_deg: float) -> dict:
     max_span = 3.6 if D_m >= 0.45 else 3.0 if D_m >= 0.30 else 2.4
     if mat_abr in ("High", "Very High"):
@@ -669,6 +725,26 @@ def build_warns(inp: dict, R_partial: dict, mat: dict) -> dict:
             f"{sh_auto.get('defl_limit_mm',0):.2f} mm), beyond the torque requirement."
         )
 
+    # Trough layout — outlet clear-distance and inspection-door reach
+    lay = R_partial.get("layout", {}) or {}
+    if lay.get("n_outlets", 1) > 1 and not lay.get("gap_ok", True):
+        if not lay.get("fits", True):
+            crit.append(
+                f"{lay['n_outlets']} outlets need {lay['required_L_m']:.2f} m but only "
+                f"{lay['usable_L_m']:.2f} m is usable — they cannot keep a {lay['min_gap_m']:.2f} m "
+                f"(1.5× pitch) clear distance. Lengthen the conveyor or use fewer outlets."
+            )
+        else:
+            crit.append(
+                f"Clear distance between outlets {lay['clear_gap_m']:.2f} m < "
+                f"{lay['min_gap_m']:.2f} m (1.5× pitch) — space the outlets further apart."
+            )
+    if not lay.get("door_ok", True):
+        adv.append(
+            f"Inspection-door spacing {lay.get('door_spacing_m', 0):.1f} m exceeds ~3 m — "
+            f"add a door for access (currently {lay.get('n_doors', 0)})."
+        )
+
     # Bearing L10
     if L10 < 10000:
         crit.append(f"Bearing L10 life {round(L10):,} h < 10,000 h minimum. Select larger bearing.")
@@ -938,6 +1014,11 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
         "auto_span":   hgr_auto["span"],
         "user_override": user_override,
     }
+    # Trough layout — discharge outlets + inspection doors, with the CEMA
+    # clear-distance (≥ 1.5 × pitch) check.
+    layout = outlet_layout(L, P, inp.get("n_outlets", 1),
+                           inp.get("inspection_doors", 0))
+
     hanger_factor = 1.0 if is_pipe else 1 + 0.05 * hgr_count
     Pe = Ce * N * math.sqrt(D) * L / 1000 * hanger_factor
 
@@ -1347,6 +1428,7 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "adequate": brg_adequate,
         },
         "hgr": hgr,   # span/count already correct from user override logic
+        "layout": layout,
         "deflection": deflection, "defl_limit": defl_limit,
         "deflection_ok": defl_ok,
         "nc": nc, "nc_ratio": nc_ratio,

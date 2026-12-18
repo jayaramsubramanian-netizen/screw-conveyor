@@ -510,10 +510,17 @@ class InputSidebarPanel(QWidget):
         self._flood_len = _dspin(0.0, 50.0, 0.5, 0.0, decimals=1)
         self._flood_len.setSpecialValueText("Auto")
 
+        # Trough layout — discharge outlets and inspection doors.
+        self._n_outlets = _spin(1, 12, 1)
+        self._insp_doors = _spin(0, 20, 0)
+        self._insp_doors.setSpecialValueText("Auto")
+
         sec_f.add_row(_row("λ factor",  self._lam))
         sec_f.add_row(_row("Standard",  self._std_combo))
         sec_f.add_row(_row("Flood zone", self._flood_mode))
         sec_f.add_row(_row("Flood len", self._flood_len, "m"))
+        sec_f.add_row(_row("Outlets", self._n_outlets))
+        sec_f.add_row(_row("Inspection doors", self._insp_doors))
         sec_f.add_widget(
             self._padded(self._fill_cp, left=10, top=3, bottom=4)
         )
@@ -564,7 +571,8 @@ class InputSidebarPanel(QWidget):
         for w in spin_widgets:
             w.valueChanged.connect(self._debounce.start)
 
-        int_widgets = [self._duty, self._hangers]
+        int_widgets = [self._duty, self._hangers,
+                       self._n_outlets, self._insp_doors]
         for w in int_widgets:
             w.valueChanged.connect(self._debounce.start)
 
@@ -750,6 +758,8 @@ class InputSidebarPanel(QWidget):
         _set_dspin(self._lam,         "lam_factor")
         _set_combo(self._flood_mode,  "flood_mode")
         _set_dspin(self._flood_len,   "flood_length_m")
+        _set_spin(self._n_outlets,    "n_outlets")
+        _set_spin(self._insp_doors,   "inspection_doors")
 
         if "use_multipitch" in payload:
             self._use_mp.setChecked(bool(payload["use_multipitch"]))
@@ -810,6 +820,9 @@ class InputSidebarPanel(QWidget):
             # Flooding transient
             "flood_mode":       self._flood_mode.currentData(),
             "flood_length_m":   (self._flood_len.value() if self._flood_len.value() > 0 else None),
+            # Trough layout
+            "n_outlets":        self._n_outlets.value(),
+            "inspection_doors": self._insp_doors.value(),
             # G
             "lam_factor":       self._lam.value(),
             "contAFact":        self._cont_a.isChecked(),

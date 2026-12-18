@@ -34,6 +34,12 @@ class EngineInput(BaseModel):
     pct_in:         float = 10.0
     pct_out:        float = 10.0
 
+    # Trough layout — discharge outlets and inspection doors.
+    # n_outlets > 1 triggers the CEMA clear-distance (>= 1.5 x pitch) check;
+    # inspection_doors = 0 auto-places ~1 per 2 m.
+    n_outlets:        int = 1
+    inspection_doors: int = 0
+
     # Shaft
     shaft_mode:     Literal["auto", "manual"] = "auto"
     shtype:         Literal["bar", "pipe"]    = "bar"

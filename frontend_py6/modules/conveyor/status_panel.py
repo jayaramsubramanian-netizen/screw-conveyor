@@ -286,6 +286,7 @@ class StatusPanel(QWidget):
         mat  = result.get("mat", {})
         tip  = result.get("tip", {})
         flood = result.get("flooding", {})
+        layout = result.get("layout", {})
 
         vib_risk = result.get("vibration_risk", 0.0) or 0.0
         vri_label = result.get("vri_label", "—")
@@ -424,6 +425,23 @@ class StatusPanel(QWidget):
               f"{_f((flood.get('overload_demand') or 0) * 100, 0)}% of motor "
               f"(rides out on overload)"
               if flood else "")),
+
+            ("Outlet & Door Layout",
+             (f"{_fi(layout.get('n_outlets'))} outlet"
+              + ("s" if (layout.get('n_outlets') or 1) > 1 else "")
+              + f", {_fi(layout.get('n_doors'))} doors" if layout else "—"),
+             ((f"gap ≥ {_f(layout.get('min_gap_m'), 2)} m"
+               if (layout.get('n_outlets') or 1) > 1 else "door ≤ 3 m")
+              if layout else ""),
+             (((layout.get("gap_ok", True)) and layout.get("door_ok", True))
+              if layout else None),
+             ((f"Outlet clear distance {_f(layout.get('clear_gap_m'), 2)} m vs "
+               f"{_f(layout.get('min_gap_m'), 2)} m min (1.5× pitch); "
+               if (layout.get('n_outlets') or 1) > 1 else
+               f"Single discharge at {_f((layout.get('outlet_centers_m') or [0])[-1], 2)} m; ")
+              + f"{_fi(layout.get('n_doors'))} inspection doors at "
+              f"{_f(layout.get('door_spacing_m'), 2)} m spacing."
+              if layout else "")),
 
             ("Load Class",
              f"Class {mat.get('cls', '—')}",
