@@ -399,6 +399,20 @@ def build_report(payload: dict, results: dict, path: str) -> str:
             ("Hazard flags", ", ".join(flags) if flags else "none"),
         ], st))
 
+    # ── Sealing & gaskets ─────────────────────────────────────────────────────
+    seal = results.get("sealing") or {}
+    if seal:
+        story.append(Paragraph("Sealing & Gaskets", st["h2"]))
+        story.append(_kv_table([
+            ("Sealing class", str(seal.get("class_label", "—"))),
+            ("Cover gasket", f"{seal.get('gasket', '—')} "
+                             f"({_f(seal.get('gasket_t_mm'), 0)} mm)"),
+            ("Shaft seal", str(seal.get("shaft_seal", "—"))),
+            ("Cover bolt spacing", f"{seal.get('cover_bolt_mm', '—')} mm "
+                                   f"(≤ {seal.get('max_bolt_mm', '—')} mm required)"
+                                   + ("" if seal.get("bolt_ok", True) else "  — TIGHTEN")),
+        ], st))
+
     # ── Bill of materials ─────────────────────────────────────────────────────
     bom_tbl = _bom_table(results, payload, st)
     if bom_tbl is not None:

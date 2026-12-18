@@ -515,10 +515,13 @@ class InputSidebarPanel(QWidget):
         self._flood_len = _dspin(0.0, 50.0, 0.5, 0.0, decimals=1)
         self._flood_len.setSpecialValueText("Auto")
 
-        # Trough layout — discharge outlets and inspection doors.
+        # Trough layout — discharge outlets, inspection doors, sealing class.
         self._n_outlets = _spin(1, 12, 1)
         self._insp_doors = _spin(0, 20, 0)
         self._insp_doors.setSpecialValueText("Auto")
+        self._sealing = _combo(
+            [("Standard", "standard"), ("Dust-tight", "dust"),
+             ("Weather-tight", "weather"), ("Gas-tight", "gas")], "dust")
 
         sec_f.add_row(_row("λ factor",  self._lam))
         sec_f.add_row(_row("Standard",  self._std_combo))
@@ -526,6 +529,7 @@ class InputSidebarPanel(QWidget):
         sec_f.add_row(_row("Flood len", self._flood_len, "m"))
         sec_f.add_row(_row("Outlets", self._n_outlets))
         sec_f.add_row(_row("Inspection doors", self._insp_doors))
+        sec_f.add_row(_row("Sealing", self._sealing))
         sec_f.add_widget(
             self._padded(self._fill_cp, left=10, top=3, bottom=4)
         )
@@ -586,7 +590,7 @@ class InputSidebarPanel(QWidget):
             self._shtype, self._sup, self._brg,
             self._gbx, self._std_combo,
             self._motor, self._drive_cfg, self._supply_hz,
-            self._flood_mode,
+            self._flood_mode, self._sealing,
         ]
         for w in combo_widgets:
             w.currentIndexChanged.connect(self._debounce.start)
@@ -774,6 +778,7 @@ class InputSidebarPanel(QWidget):
             self._fill_cp.setChecked(bool(payload["use_fill_coupling"]))
         if "reverse_flights" in payload:
             self._rev_flights.setChecked(bool(payload["reverse_flights"]))
+        _set_combo(self._sealing, "sealing_class")
 
     def get_payload(self) -> dict:
         """
@@ -831,6 +836,7 @@ class InputSidebarPanel(QWidget):
             # Trough layout
             "n_outlets":        self._n_outlets.value(),
             "inspection_doors": self._insp_doors.value(),
+            "sealing_class":    self._sealing.currentData(),
             # G
             "lam_factor":       self._lam.value(),
             "contAFact":        self._cont_a.isChecked(),

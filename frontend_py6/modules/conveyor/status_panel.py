@@ -287,6 +287,7 @@ class StatusPanel(QWidget):
         tip  = result.get("tip", {})
         flood = result.get("flooding", {})
         layout = result.get("layout", {})
+        sealing = result.get("sealing", {})
 
         vib_risk = result.get("vibration_risk", 0.0) or 0.0
         vri_label = result.get("vri_label", "—")
@@ -442,6 +443,16 @@ class StatusPanel(QWidget):
               + f"{_fi(layout.get('n_doors'))} inspection doors at "
               f"{_f(layout.get('door_spacing_m'), 2)} m spacing."
               if layout else "")),
+
+            ("Sealing & Gaskets",
+             (f"{sealing.get('cover_bolt_mm', '—')} mm bolt pitch" if sealing else "—"),
+             (f"≤{sealing.get('max_bolt_mm', '—')} mm" if sealing else ""),
+             (sealing.get("bolt_ok") if sealing else None),
+             ((f"{sealing.get('class_label', '—')}: cover bolts "
+               f"{sealing.get('cover_bolt_mm', '—')} mm vs ≤{sealing.get('max_bolt_mm', '—')} mm.\n"
+               f"Gasket: {sealing.get('gasket', '—')} ({_f(sealing.get('gasket_t_mm'), 0)} mm). "
+               f"Shaft seal: {sealing.get('shaft_seal', '—')}.")
+              if sealing else "")),
 
             ("Load Class",
              f"Class {mat.get('cls', '—')}",

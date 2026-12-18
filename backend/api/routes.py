@@ -34,7 +34,7 @@ from ..models.schemas import (
     HealthResponse, AxialSegment,
     MotorOut, DriveOut, CostItemOut,
 )
-from ..core.engine import calc_engine, calc_fill, calc_lambda, calc_ks, calc_wc, psz_of, a_fact, calc_structural
+from ..core.engine import calc_engine, calc_fill, calc_lambda, calc_ks, calc_wc, psz_of, a_fact, calc_structural, seal_spec
 from ..core.sensitivity import run_sensitivity
 
 router = APIRouter()
@@ -180,6 +180,18 @@ def calculate(payload: EngineInput, db: Session = Depends(get_db)):
         mat.get("rho", 1.2), inp.get("ang", 0) or 0,
         fill_struct, mat.get("abr", "Medium"), inp.get("temp_c", 20) or 20,
     )
+
+    # Sealing / gasket spec + cover-bolt-spacing check for the required class.
+    cover_bp = result["structural"].get("cover_bp")
+    result["sealing"] = seal_spec(mat, payload.sealing_class, cover_bp)
+    if not result["sealing"]["bolt_ok"]:
+        warns = result.setdefault("warns", {"crit": [], "adv": [], "opt": []})
+        warns.setdefault("adv", []).append(
+            f"Cover bolt spacing {result['sealing']['cover_bolt_mm']} mm exceeds "
+            f"{result['sealing']['max_bolt_mm']} mm for a "
+            f"{result['sealing']['class_label'].lower()} seal — tighten the bolt "
+            f"pitch or the gasket may not seal evenly."
+        )
     return result
 
 

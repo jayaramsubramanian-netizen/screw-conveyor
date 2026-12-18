@@ -42,6 +42,8 @@ class EngineInput(BaseModel):
     # Reverse (opposite-hand) flights at both ends to stop packing against the
     # end seals/bearings — required by some specs (e.g. the coal case).
     reverse_flights:  bool = False
+    # Required trough sealing class: standard | dust | weather | gas.
+    sealing_class:    str  = "dust"
 
     # Shaft
     shaft_mode:     Literal["auto", "manual"] = "auto"

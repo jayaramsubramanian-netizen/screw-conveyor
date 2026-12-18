@@ -440,6 +440,59 @@ def outlet_layout(L: float, P: float, n_outlets: int = 1,
     }
 
 
+_SEAL_RULES = {
+    "standard": {"max_bolt_mm": 200, "label": "Standard (spillage control)"},
+    "dust":     {"max_bolt_mm": 150, "label": "Dust-tight (100% sealed)"},
+    "weather":  {"max_bolt_mm": 100, "label": "Weather-tight"},
+    "gas":      {"max_bolt_mm": 75,  "label": "Gas / vapour-tight"},
+}
+
+
+def seal_spec(mat: dict, sealing_class: str, cover_bp_mm: float) -> dict:
+    """Gasket + shaft-seal recommendation and the cover-bolt-spacing check for
+    the required sealing class.
+
+    A 100% seal needs the cover bolts close enough to keep the gasket evenly
+    compressed; the tighter the class, the smaller the maximum spacing. The
+    gasket and shaft-seal materials follow the material's hazard flags
+    (X dusty/ATEX, U dusty, M moist, O oily) and temperature.
+    """
+    cls = sealing_class if sealing_class in _SEAL_RULES else "dust"
+    rule = _SEAL_RULES[cls]
+    flags = str(mat.get("flags", "") or "")
+    temp = float(mat.get("temp_max", 80) or 80)
+
+    if "O" in flags:
+        gasket = "Nitrile (NBR) — oil resistant"
+    elif temp > 120:
+        gasket = "Graphite / silicone — high temp"
+    elif "M" in flags:
+        gasket = "EPDM — weather/moisture"
+    else:
+        gasket = "Neoprene (CR) sponge"
+
+    if "X" in flags or cls == "gas":
+        shaft_seal = "Purged gland or mechanical seal"
+    elif "M" in flags or cls == "weather":
+        shaft_seal = "Lip seal + gland packing"
+    else:
+        shaft_seal = "Gland packing (adjustable)"
+
+    max_bolt = rule["max_bolt_mm"]
+    bp = float(cover_bp_mm or 0)
+    bolt_ok = (bp <= max_bolt) if bp > 0 else True
+    return {
+        "class": cls,
+        "class_label": rule["label"],
+        "gasket": gasket,
+        "gasket_t_mm": 3.0,
+        "shaft_seal": shaft_seal,
+        "max_bolt_mm": max_bolt,
+        "cover_bolt_mm": round(bp),
+        "bolt_ok": bolt_ok,
+    }
+
+
 def hanger_count(L_m: float, D_m: float, mat_abr: str, ang_deg: float) -> dict:
     max_span = 3.6 if D_m >= 0.45 else 3.0 if D_m >= 0.30 else 2.4
     if mat_abr in ("High", "Very High"):
