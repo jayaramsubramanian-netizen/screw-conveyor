@@ -112,6 +112,19 @@ def get_motor(model: Optional[str], db: Session) -> Optional[dict]:
     }
 
 
+def _clean_row(model_cls, payload: dict) -> dict:
+    """Filter a payload to the model's real columns, dropping id/custom.
+
+    The copy workflow POSTs a full row fetched from a GET (which includes id
+    and custom); without this, passing 'custom' both in the payload and as the
+    explicit custom=True kwarg raises 'multiple values for keyword argument',
+    and a copied id collides on insert. Mirrors create_material.
+    """
+    cols = {c.name for c in model_cls.__table__.columns}
+    return {k: v for k, v in payload.items()
+            if k in cols and k not in ("id", "custom")}
+
+
 # ═══════════════════════════════════════════════════════════════════
 # HEALTH
 # ═══════════════════════════════════════════════════════════════════
@@ -340,7 +353,7 @@ def update_material(name: str, payload: dict, db: Session = Depends(get_db)):
     if not bool(getattr(m, "custom", False)):
         raise HTTPException(403, "Built-in CEMA materials are read-only. Create a custom copy instead.")
     for k, v in payload.items():
-        if hasattr(m, k):
+        if hasattr(m, k) and k != "id":
             setattr(m, k, v)
     db.commit(); db.refresh(m)
     return m
@@ -417,7 +430,7 @@ def create_bearing(payload: dict, db: Session = Depends(get_db)):
     existing = db.query(Bearing).filter(Bearing.name == payload.get("name")).first()
     if existing:
         raise HTTPException(409, f"Bearing '{payload['name']}' already exists")
-    obj = Bearing(**{k: v for k, v in payload.items() if hasattr(Bearing, k)}, custom=True)
+    obj = Bearing(**_clean_row(Bearing, payload), custom=True)
     db.add(obj); db.commit(); db.refresh(obj)
     return obj
 
@@ -427,7 +440,7 @@ def update_bearing(name: str, payload: dict, db: Session = Depends(get_db)):
     if not obj:
         raise HTTPException(404, f"Bearing '{name}' not found")
     for k, v in payload.items():
-        if hasattr(obj, k):
+        if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
     setattr(obj, "custom", True)
     db.commit(); db.refresh(obj)
@@ -453,7 +466,7 @@ def create_gearbox(payload: dict, db: Session = Depends(get_db)):
     existing = db.query(Gearbox).filter(Gearbox.model == payload.get("model")).first()
     if existing:
         raise HTTPException(409, f"Gearbox '{payload['model']}' already exists")
-    obj = Gearbox(**{k: v for k, v in payload.items() if hasattr(Gearbox, k)}, custom=True)
+    obj = Gearbox(**_clean_row(Gearbox, payload), custom=True)
     db.add(obj); db.commit(); db.refresh(obj)
     return obj
 
@@ -463,7 +476,7 @@ def update_gearbox(model: str, payload: dict, db: Session = Depends(get_db)):
     if not obj:
         raise HTTPException(404, f"Gearbox '{model}' not found")
     for k, v in payload.items():
-        if hasattr(obj, k):
+        if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
     setattr(obj, "custom", True)
     db.commit(); db.refresh(obj)
@@ -493,7 +506,7 @@ def create_motor(payload: dict, db: Session = Depends(get_db)):
     existing = db.query(Motor).filter(Motor.model == payload.get("model")).first()
     if existing:
         raise HTTPException(409, f"Motor '{payload['model']}' already exists")
-    obj = Motor(**{k: v for k, v in payload.items() if hasattr(Motor, k)}, custom=True)
+    obj = Motor(**_clean_row(Motor, payload), custom=True)
     db.add(obj); db.commit(); db.refresh(obj)
     return obj
 
@@ -503,7 +516,7 @@ def update_motor(model: str, payload: dict, db: Session = Depends(get_db)):
     if not obj:
         raise HTTPException(404, f"Motor '{model}' not found")
     for k, v in payload.items():
-        if hasattr(obj, k):
+        if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
     setattr(obj, "custom", True)
     db.commit(); db.refresh(obj)
@@ -533,7 +546,7 @@ def create_drive(payload: dict, db: Session = Depends(get_db)):
     existing = db.query(Drive).filter(Drive.model == payload.get("model")).first()
     if existing:
         raise HTTPException(409, f"Drive '{payload['model']}' already exists")
-    obj = Drive(**{k: v for k, v in payload.items() if hasattr(Drive, k)}, custom=True)
+    obj = Drive(**_clean_row(Drive, payload), custom=True)
     db.add(obj); db.commit(); db.refresh(obj)
     return obj
 
@@ -543,7 +556,7 @@ def update_drive(model: str, payload: dict, db: Session = Depends(get_db)):
     if not obj:
         raise HTTPException(404, f"Drive '{model}' not found")
     for k, v in payload.items():
-        if hasattr(obj, k):
+        if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
     setattr(obj, "custom", True)
     db.commit(); db.refresh(obj)
@@ -573,7 +586,7 @@ def create_cost(payload: dict, db: Session = Depends(get_db)):
     existing = db.query(CostItem).filter(CostItem.item == payload.get("item")).first()
     if existing:
         raise HTTPException(409, f"Cost item '{payload['item']}' already exists")
-    obj = CostItem(**{k: v for k, v in payload.items() if hasattr(CostItem, k)}, custom=True)
+    obj = CostItem(**_clean_row(CostItem, payload), custom=True)
     db.add(obj); db.commit(); db.refresh(obj)
     return obj
 
@@ -583,7 +596,7 @@ def update_cost(item: str, payload: dict, db: Session = Depends(get_db)):
     if not obj:
         raise HTTPException(404, f"Cost item '{item}' not found")
     for k, v in payload.items():
-        if hasattr(obj, k):
+        if hasattr(obj, k) and k != "id":
             setattr(obj, k, v)
     setattr(obj, "custom", True)
     db.commit(); db.refresh(obj)
