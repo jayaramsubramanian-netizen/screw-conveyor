@@ -493,6 +493,40 @@ def seal_spec(mat: dict, sealing_class: str, cover_bp_mm: float) -> dict:
     }
 
 
+def trough_supports(L: float, trough_w_m: float, w_total_kN_m: float,
+                    plate_mm: float) -> dict:
+    """Recommend external trough support (saddle/leg) spacing.
+
+    The shaft hanger bearings carry the screw; the trough shell itself is a
+    beam that must be supported from below. Span is the smaller of a
+    deflection-limited span (trough bottom plate treated conservatively as a
+    flat beam, δ ≤ span/360) and a practical 3 m (standard trough section
+    length). Reports the support count and the load each one carries.
+    """
+    E = 2.1e11
+    t = max(plate_mm, 1.0) / 1000.0
+    b = max(trough_w_m, 0.05)
+    I = b * t ** 3 / 12.0                       # flat-plate (conservative)
+    w_N = max(w_total_kN_m, 0.01) * 1000.0      # N/m
+    # δ = 5 w span⁴ / (384 E I) ≤ span/360  →  span³ ≤ 384 E I / (5 w · 360)
+    span_defl = (384 * E * I / (5 * w_N * 360.0)) ** (1.0 / 3.0)
+    practical = 3.0
+    support_span = max(0.5, min(practical, span_defl, L))
+    n_supports = max(2, math.ceil(L / support_span) + 1)
+    support_span = L / (n_supports - 1) if n_supports > 1 else L
+    support_load = w_total_kN_m * support_span
+    governed = "deflection" if span_defl < practical else "section length"
+    return {
+        "n_supports": n_supports,
+        "support_span_m": round(support_span, 3),
+        "max_span_m": round(min(practical, span_defl), 3),
+        "span_defl_m": round(span_defl, 3),
+        "support_load_kN": round(support_load, 2),
+        "governed_by": governed,
+        "ok": support_span <= min(practical, span_defl) + 1e-6,
+    }
+
+
 def hanger_count(L_m: float, D_m: float, mat_abr: str, ang_deg: float) -> dict:
     max_span = 3.6 if D_m >= 0.45 else 3.0 if D_m >= 0.30 else 2.4
     if mat_abr in ("High", "Very High"):

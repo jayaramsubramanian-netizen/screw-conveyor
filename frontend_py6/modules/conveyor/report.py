@@ -399,6 +399,18 @@ def build_report(payload: dict, results: dict, path: str) -> str:
             ("Hazard flags", ", ".join(flags) if flags else "none"),
         ], st))
 
+    # ── Trough supports ───────────────────────────────────────────────────────
+    tsup = results.get("trough_support") or {}
+    if tsup:
+        story.append(Paragraph("Trough Supports", st["h2"]))
+        story.append(_kv_table([
+            ("External supports", f"{_i(tsup.get('n_supports'))} saddles/legs"),
+            ("Support spacing", f"{_f(tsup.get('support_span_m'), 2)} m "
+                               f"(≤ {_f(tsup.get('max_span_m'), 2)} m, "
+                               f"{tsup.get('governed_by', '—')})"),
+            ("Load per support", f"{_f(tsup.get('support_load_kN'), 1)} kN"),
+        ], st))
+
     # ── Sealing & gaskets ─────────────────────────────────────────────────────
     seal = results.get("sealing") or {}
     if seal:

@@ -34,7 +34,7 @@ from ..models.schemas import (
     HealthResponse, AxialSegment,
     MotorOut, DriveOut, CostItemOut,
 )
-from ..core.engine import calc_engine, calc_fill, calc_lambda, calc_ks, calc_wc, psz_of, a_fact, calc_structural, seal_spec
+from ..core.engine import calc_engine, calc_fill, calc_lambda, calc_ks, calc_wc, psz_of, a_fact, calc_structural, seal_spec, trough_supports
 from ..core.sensitivity import run_sensitivity
 
 router = APIRouter()
@@ -179,6 +179,15 @@ def calculate(payload: EngineInput, db: Session = Depends(get_db)):
         inp["D"], inp["L"],
         mat.get("rho", 1.2), inp.get("ang", 0) or 0,
         fill_struct, mat.get("abr", "Medium"), inp.get("temp_c", 20) or 20,
+    )
+
+    # Trough external supports (saddles/legs) — distinct from shaft hangers.
+    _struct = result["structural"]
+    result["trough_support"] = trough_supports(
+        inp["L"],
+        (result.get("layout", {}) or {}).get("trough_w_m", inp["D"] + 0.012),
+        _struct.get("w_total", 1.0),
+        _struct.get("t_plate", 5),
     )
 
     # Sealing / gasket spec + cover-bolt-spacing check for the required class.

@@ -288,6 +288,7 @@ class StatusPanel(QWidget):
         flood = result.get("flooding", {})
         layout = result.get("layout", {})
         sealing = result.get("sealing", {})
+        tsup = result.get("trough_support", {})
 
         vib_risk = result.get("vibration_risk", 0.0) or 0.0
         vri_label = result.get("vri_label", "—")
@@ -453,6 +454,17 @@ class StatusPanel(QWidget):
                f"Gasket: {sealing.get('gasket', '—')} ({_f(sealing.get('gasket_t_mm'), 0)} mm). "
                f"Shaft seal: {sealing.get('shaft_seal', '—')}.")
               if sealing else "")),
+
+            ("Trough Supports",
+             (f"{_fi(tsup.get('n_supports'))} @ {_f(tsup.get('support_span_m'), 2)} m"
+              if tsup else "—"),
+             (f"≤{_f(tsup.get('max_span_m'), 2)} m" if tsup else ""),
+             (tsup.get("ok") if tsup else None),
+             ((f"External saddles/legs under the trough: {_fi(tsup.get('n_supports'))} "
+               f"at {_f(tsup.get('support_span_m'), 2)} m "
+               f"(≤ {_f(tsup.get('max_span_m'), 2)} m, by {tsup.get('governed_by', '—')}); "
+               f"{_f(tsup.get('support_load_kN'), 1)} kN each.")
+              if tsup else "")),
 
             ("Load Class",
              f"Class {mat.get('cls', '—')}",
