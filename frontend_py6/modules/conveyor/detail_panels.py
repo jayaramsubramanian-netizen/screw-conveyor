@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from core import icons
+from .cover_plate_view import CoverPlateView
 from core.theme import (
     rgba,
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
@@ -459,9 +460,14 @@ class StructuralPanel(_ScrollPanel):
         self._s_endreact = key.add(_Row("End support reac.", unit="kN"))
         bg.addWidget(key, 0, 1)
         self.body_layout.addWidget(bot)
+
+        # Cover-plate plan view — outlets, inspection doors, feed, bolt pattern.
+        self._cover_view = CoverPlateView()
+        self.body_layout.addWidget(self._cover_view)
         self.body_layout.addStretch()
 
     def set_data(self, R: dict) -> None:
+        self._cover_view.set_data(R)
         s = R.get("structural")
         if not s:
             # Backend older than the calc_structural wiring, or an error

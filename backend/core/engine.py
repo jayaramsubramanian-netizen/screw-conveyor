@@ -1018,6 +1018,10 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     # clear-distance (≥ 1.5 × pitch) check.
     layout = outlet_layout(L, P, inp.get("n_outlets", 1),
                            inp.get("inspection_doors", 0))
+    layout["L_m"] = L
+    layout["pitch_m"] = P
+    layout["inlet_zone_m"] = round(1.5 * P, 3)
+    layout["trough_w_m"] = round(D + 2 * (float(inp.get("radial_clear_mm", 6) or 6) / 1000.0), 3)
 
     hanger_factor = 1.0 if is_pipe else 1 + 0.05 * hgr_count
     Pe = Ce * N * math.sqrt(D) * L / 1000 * hanger_factor
