@@ -191,6 +191,7 @@ class ScrewViz2D(QWidget):
         self._hangers = 0
         self._rev_enabled = False
         self._rev_zone = 0.0
+        self._hardface_mm = 0.0
 
         # ── view / animation state ───────────────────────────────────────
         self._view = "axial"          # "axial" | "cross"
@@ -476,6 +477,9 @@ class ScrewViz2D(QWidget):
         rev = result.get("reverse_flights", {}) or {}
         self._rev_enabled = bool(rev.get("enabled"))
         self._rev_zone = float(rev.get("zone_m", 0.0) or 0.0)
+
+        wear = result.get("wear", {}) or {}
+        self._hardface_mm = float(wear.get("thick_mm", 0.0) or 0.0)
 
         self._init_particles()
         self._canvas.update()
@@ -764,6 +768,23 @@ class ScrewViz2D(QWidget):
             x2, y2 = r_flight * math.cos(ang), r_flight * math.sin(ang)
             p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
         p.restore()
+
+        # Hardfacing band on the flight carrying edge (D/10 wide, 400–450 BHN).
+        if self._hardface_mm > 0:
+            hf_col = QColor("#e08a3c")
+            hf_t = max(3.0, min(R * 0.10, R * 0.045 * (self._hardface_mm / 4.0)))
+            p.setPen(QPen(hf_col, hf_t))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(QPointF(cx, cy), r_flight, r_flight)
+            # callout to the rim
+            p.setPen(QPen(hf_col, 1))
+            lx, ly = cx + r_flight * 0.70, cy - r_flight * 0.70
+            p.drawLine(QPointF(lx, ly), QPointF(cx + R + 6, cy - R * 0.55))
+            p.setPen(QColor("#f0a860"))
+            fh = QFont(); fh.setPixelSize(8); fh.setBold(True); p.setFont(fh)
+            p.drawText(QRectF(cx + R + 8, cy - R * 0.55 - 14, 150, 28),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                       f"Hardfacing 400–450 BHN\nD/10 band · {self._hardface_mm:.0f} mm")
 
         # Shaft hub
         hub_grad = QRadialGradient(cx, cy, r_shaft)
