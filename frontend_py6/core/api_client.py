@@ -225,6 +225,16 @@ def fetch_axial_profile(payload: dict) -> dict:
     return _post(f"{API_PREFIX}/axial-profile", payload)
 
 
+def fetch_sensitivity(payload: dict) -> dict:
+    """
+    Design sensitivity sweeps (surge, voltage, flood length, speed).
+
+    Calls POST /api/v1/sensitivity with a standard EngineInput payload.
+    Returns {"surge":{...}, "voltage":{...}, "flood":{...}, "speed":{...}}.
+    """
+    return _post(f"{API_PREFIX}/sensitivity", payload)
+
+
 def fetch_family(payload: dict) -> dict:
     """
     Family designer sweep (D × L × N combinations).

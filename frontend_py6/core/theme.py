@@ -184,6 +184,7 @@ CALC_TABS = [
     {"id": "design",     "label": "Results"},
     {"id": "optimizer",  "label": "Optimizer",  "badge": "AI"},
     {"id": "checks",     "label": "Checks",     "failBadge": True},
+    {"id": "sensitivity","label": "Sensitivity"},
     {"id": "axial",      "label": "Axial Profile"},
     {"id": "wear",       "label": "Wear & Life"},
     {"id": "structural", "label": "Structural"},

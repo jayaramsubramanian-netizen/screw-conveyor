@@ -54,7 +54,7 @@ from PySide6.QtCore import Qt
 from core.theme import BG, BORDER, PRIMARY, CALC_TABS, DEFAULT_PAYLOAD
 from core.widgets import ColHeader, Placeholder, fail_warn_badges
 from core.api_client import (
-    fetch_design, fetch_calculate_multi, fetch_axial_profile,
+    fetch_design, fetch_calculate_multi, fetch_axial_profile, fetch_sensitivity,
 )
 from modules.base import ModuleWorkspace, ModuleMeta, TabSpec
 
@@ -67,6 +67,7 @@ from .equipment_tree import EquipmentTree
 from .stub_shaft_panel import StubShaftPanel
 from .drive_panel import DrivePanel
 from .bom_panel import BomPanel
+from .sensitivity_panel import SensitivityPanel
 from .detail_panels import (
     ChecksPanel, WearPanel, StructuralPanel, MaterialsPanel,
 )
@@ -158,6 +159,8 @@ class ConveyorWorkspace(ModuleWorkspace):
         self._stub_panel: Optional[StubShaftPanel] = None
         self._drive_panel: Optional[DrivePanel] = None
         self._bom_panel: Optional[BomPanel] = None
+        self._sensitivity_panel: Optional[SensitivityPanel] = None
+        self._sensitivity_loaded_for: Optional[str] = None
 
         for t in CALC_TABS:
             if t["id"] == "design":
@@ -179,6 +182,10 @@ class ConveyorWorkspace(ModuleWorkspace):
                 checks = ChecksPanel()
                 self._checks_panel = checks
                 self._tab_stack.addWidget(checks)
+            elif t["id"] == "sensitivity":
+                sens = SensitivityPanel()
+                self._sensitivity_panel = sens
+                self._tab_stack.addWidget(sens)
             elif t["id"] == "wear":
                 wear = WearPanel()
                 self._wear_panel = wear
@@ -234,6 +241,8 @@ class ConveyorWorkspace(ModuleWorkspace):
         self._tab_stack.setCurrentIndex(_CALC_TAB_INDEX.get(tab_id, 0))
         if tab_id == "axial":
             self._maybe_fetch_axial()
+        elif tab_id == "sensitivity":
+            self._maybe_fetch_sensitivity()
         self._update_header(tab_id)
 
     def on_activate(self) -> None:
@@ -329,6 +338,7 @@ class ConveyorWorkspace(ModuleWorkspace):
         # here — that would fire a network call on every debounced
         # keystroke. The next visit to the Axial tab fetches fresh.
         self._axial_loaded_for = None
+        self._sensitivity_loaded_for = None
 
     def _publish_kpis(self, results: dict) -> None:
         if not results:
@@ -368,6 +378,22 @@ class ConveyorWorkspace(ModuleWorkspace):
             return
         self._axial_panel.set_data(response)
         self._axial_loaded_for = str(self._last_payload)
+
+    # ── sensitivity sweeps (lazy) ──────────────────────────────────────────
+
+    def _maybe_fetch_sensitivity(self) -> None:
+        if self._sensitivity_panel is None:
+            return
+        if str(self._last_payload) == self._sensitivity_loaded_for:
+            return
+        self._sensitivity_panel.set_loading()
+        response = fetch_sensitivity(self._last_payload)
+        if response.get("error"):
+            self._sensitivity_panel.set_error(
+                response.get("message", "Unknown error"))
+            return
+        self._sensitivity_panel.set_data(response)
+        self._sensitivity_loaded_for = str(self._last_payload)
 
     # ── col3 header ───────────────────────────────────────────────────────
 

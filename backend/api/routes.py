@@ -35,6 +35,7 @@ from ..models.schemas import (
     MotorOut, DriveOut, CostItemOut,
 )
 from ..core.engine import calc_engine, calc_fill, calc_lambda, calc_ks, calc_wc, psz_of, a_fact, calc_structural
+from ..core.sensitivity import run_sensitivity
 
 router = APIRouter()
 
@@ -180,6 +181,21 @@ def calculate(payload: EngineInput, db: Session = Depends(get_db)):
         fill_struct, mat.get("abr", "Medium"), inp.get("temp_c", 20) or 20,
     )
     return result
+
+
+@router.post("/sensitivity", tags=["Engine"])
+def sensitivity(payload: EngineInput, db: Session = Depends(get_db)):
+    """
+    Sweep the key operating / supply variables (surge, voltage, flood length,
+    speed) and return how the governing margin responds for each, with safe
+    windows and limit lines — the design's robustness at a glance.
+    """
+    mat = get_mat(payload.mat, db)
+    brg = get_brg(payload.brg, db)
+    gbx = get_gbx(payload.gbx, db)
+    inp = payload.model_dump()
+    inp["_motor_rec"] = get_motor(payload.motor, db)
+    return run_sensitivity(inp, mat, brg, gbx, lam_factor=payload.lam_factor, db=db)
 
 
 # ═══════════════════════════════════════════════════════════════════
