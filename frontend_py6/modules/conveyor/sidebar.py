@@ -403,6 +403,11 @@ class InputSidebarPanel(QWidget):
         mb.addWidget(_row("Outlet zone",  self._pct_out, "%"))
         self._mp_body.setVisible(False)
         sec_c.add_widget(self._mp_body)
+
+        self._rev_flights = QCheckBox("Reverse flights (both ends)")
+        sec_c.add_widget(
+            self._padded(self._rev_flights, left=10, top=2, bottom=4)
+        )
         body_layout.addWidget(sec_c)
 
         # ── D · Shaft Configuration ────────────────────────────────────────
@@ -586,7 +591,7 @@ class InputSidebarPanel(QWidget):
         for w in combo_widgets:
             w.currentIndexChanged.connect(self._debounce.start)
 
-        check_widgets = [self._use_mp, self._cont_a, self._fill_cp]
+        check_widgets = [self._use_mp, self._cont_a, self._fill_cp, self._rev_flights]
         for w in check_widgets:
             w.stateChanged.connect(self._debounce.start)
 
@@ -767,6 +772,8 @@ class InputSidebarPanel(QWidget):
             self._cont_a.setChecked(bool(payload["contAFact"]))
         if "use_fill_coupling" in payload:
             self._fill_cp.setChecked(bool(payload["use_fill_coupling"]))
+        if "reverse_flights" in payload:
+            self._rev_flights.setChecked(bool(payload["reverse_flights"]))
 
     def get_payload(self) -> dict:
         """
@@ -791,6 +798,7 @@ class InputSidebarPanel(QWidget):
             "duty":             self._duty.value(),
             # C
             "use_multipitch":   self._use_mp.isChecked(),
+            "reverse_flights":  self._rev_flights.isChecked(),
             "P_in":             self._P_in.value(),
             "P_out":            self._P_out.value(),
             "pct_in":           self._pct_in.value(),

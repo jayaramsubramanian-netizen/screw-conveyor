@@ -107,11 +107,12 @@ def build_bom(result: dict, payload: dict) -> BomResult:
         f"Ø{D_mm:.0f} × {P_mm:.0f} pitch, {flight_thk} mm plate, RH",
         "IS 2062 Gr.B", turns, "turns", "Fabricated")
 
-    # Reverse flights at inlet/outlet (multi-pitch zones present)
+    # Reverse flights at inlet/outlet — explicit flag, or multi-pitch end zones.
     L_in = _num(mp.get("L_in"))
     L_out = _num(mp.get("L_out"))
-    if L_in > 0 or L_out > 0:
-        rev = (1 if L_in > 0 else 0) + (1 if L_out > 0 else 0)
+    rev_enabled = bool((result.get("reverse_flights") or {}).get("enabled"))
+    if rev_enabled or L_in > 0 or L_out > 0:
+        rev = 2 if rev_enabled else (1 if L_in > 0 else 0) + (1 if L_out > 0 else 0)
         add("Reverse flight section (inlet/outlet)",
             f"Ø{D_mm:.0f}, LH, at feed/discharge ends",
             "IS 2062 Gr.B", rev, "off", "Fabricated")

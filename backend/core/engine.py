@@ -1023,6 +1023,12 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     layout["inlet_zone_m"] = round(1.5 * P, 3)
     layout["trough_w_m"] = round(D + 2 * (float(inp.get("radial_clear_mm", 6) or 6) / 1000.0), 3)
 
+    # Reverse-flight end zones (opposite hand) at inlet + outlet.
+    _rev = {
+        "enabled": bool(inp.get("reverse_flights")),
+        "zone_m": round(min(1.5 * P, 0.25 * L), 3),
+    }
+
     hanger_factor = 1.0 if is_pipe else 1 + 0.05 * hgr_count
     Pe = Ce * N * math.sqrt(D) * L / 1000 * hanger_factor
 
@@ -1433,6 +1439,7 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
         },
         "hgr": hgr,   # span/count already correct from user override logic
         "layout": layout,
+        "reverse_flights": _rev,
         "deflection": deflection, "defl_limit": defl_limit,
         "deflection_ok": defl_ok,
         "nc": nc, "nc_ratio": nc_ratio,

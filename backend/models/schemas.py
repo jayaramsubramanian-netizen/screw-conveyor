@@ -39,6 +39,9 @@ class EngineInput(BaseModel):
     # inspection_doors = 0 auto-places ~1 per 2 m.
     n_outlets:        int = 1
     inspection_doors: int = 0
+    # Reverse (opposite-hand) flights at both ends to stop packing against the
+    # end seals/bearings — required by some specs (e.g. the coal case).
+    reverse_flights:  bool = False
 
     # Shaft
     shaft_mode:     Literal["auto", "manual"] = "auto"

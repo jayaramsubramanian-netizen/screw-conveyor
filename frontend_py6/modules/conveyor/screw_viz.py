@@ -189,6 +189,8 @@ class ScrewViz2D(QWidget):
         self._fill = 0.30
         self._v_axial = 0.0
         self._hangers = 0
+        self._rev_enabled = False
+        self._rev_zone = 0.0
 
         # ── view / animation state ───────────────────────────────────────
         self._view = "axial"          # "axial" | "cross"
@@ -471,6 +473,10 @@ class ScrewViz2D(QWidget):
         hgr = result.get("hgr", {})
         self._hangers = int(hgr.get("count", 0))
 
+        rev = result.get("reverse_flights", {}) or {}
+        self._rev_enabled = bool(rev.get("enabled"))
+        self._rev_zone = float(rev.get("zone_m", 0.0) or 0.0)
+
         self._init_particles()
         self._canvas.update()
 
@@ -557,6 +563,30 @@ class ScrewViz2D(QWidget):
         p.setPen(pen2)
         p.drawPath(path2)
 
+        # Reverse (opposite-hand) flights at both ends — distinct colour + band.
+        if self._rev_enabled and self._rev_zone > 0 and self._L > 0:
+            z = min(self._rev_zone, self._L * 0.49)
+            rev_col = QColor(TEAL)
+            for x0_m, x1_m, lbl_x in ((0.0, z, PL),
+                                      (self._L - z, self._L, PL + iW)):
+                # shaded band over the reverse zone
+                bx0 = PL + (x0_m / self._L) * iW
+                bw = (z / self._L) * iW
+                band = QColor(TEAL); band.setAlphaF(0.10)
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(QBrush(band))
+                p.drawRect(QRectF(bx0, tY, bw, D_px))
+                # reversed-hand helix (two offset curves)
+                for off, width, alpha in ((0.0, 2.2, 1.0), (math.pi, 1.6, 0.55)):
+                    rc = QColor(TEAL); rc.setAlphaF(alpha)
+                    p.setPen(QPen(rc, width)); p.setBrush(Qt.BrushStyle.NoBrush)
+                    p.drawPath(self._make_helix_seg(
+                        PL, iW, cy, D_px, x0_m, x1_m, self._phase, off, hand=-1.0))
+                # label
+                p.setPen(QColor(TEAL)); fr = QFont(); fr.setPixelSize(7); fr.setBold(True)
+                p.setFont(fr)
+                p.drawText(QRectF(bx0, bY + 1, bw, 10),
+                           Qt.AlignmentFlag.AlignHCenter, "REV")
+
         # Animated particles (clipped to trough)
         p.save()
         p.setClipRect(QRectF(PL, tY, iW, D_px))
@@ -641,6 +671,27 @@ class ScrewViz2D(QWidget):
         p.setFont(f2)
         scale_txt = f"{self._L*1000:.0f} mm" if self._L < 2 else f"{self._L:.1f} m"
         p.drawText(QRectF(W - PR - 60, H - 32, 60, 12), Qt.AlignmentFlag.AlignHCenter, scale_txt)
+
+    def _make_helix_seg(
+        self, PL: float, iW: float, cy: float, D_px: float,
+        x0_m: float, x1_m: float, phase: float, phase_off: float,
+        hand: float = 1.0,
+    ) -> QPainterPath:
+        """Helix over a length sub-range [x0_m, x1_m]; hand=-1 reverses it."""
+        path = QPainterPath()
+        P = max(self._P_eff, 0.01)
+        L = max(self._L, 1e-6)
+        n_turns_seg = (x1_m - x0_m) / P
+        n_pts = max(2, math.ceil(abs(n_turns_seg) * 16))
+        amp = D_px / 2 - D_px * 0.12
+        for i in range(n_pts + 1):
+            tt = i / n_pts
+            x_m = x0_m + tt * (x1_m - x0_m)
+            x = PL + (x_m / L) * iW
+            ph = hand * (x_m / P) * 2 * math.pi + phase + phase_off
+            y = cy + math.sin(ph) * amp
+            path.moveTo(x, y) if i == 0 else path.lineTo(x, y)
+        return path
 
     def _make_helix_path(
         self, PL: float, iW: float, cy: float, D_px: float,
