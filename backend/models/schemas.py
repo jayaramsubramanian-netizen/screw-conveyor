@@ -168,6 +168,7 @@ class BearingOut(BaseModel):
     role:       Optional[str]
     mass_kg:    Optional[float]
     note:       Optional[str]
+    custom:     bool = False
 
     class Config:
         from_attributes = True
@@ -187,6 +188,7 @@ class GearboxOut(BaseModel):
     ip:         Optional[str]
     mass_kg:    Optional[float]
     note:       Optional[str]
+    custom:     bool = False
 
     class Config:
         from_attributes = True

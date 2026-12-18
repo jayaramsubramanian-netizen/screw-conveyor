@@ -104,6 +104,38 @@ def _post(endpoint: str, payload: dict) -> dict:
         return {"error": True, "message": str(exc)}
 
 
+def _write(method: str, endpoint: str, payload: Optional[dict] = None) -> dict:
+    """Shared PUT/DELETE/POST-with-body helper, same error contract as _post."""
+    try:
+        resp = requests.request(
+            method, f"{BASE_URL}{endpoint}",
+            json=payload, timeout=TIMEOUT_S,
+        )
+        resp.raise_for_status()
+        try:
+            return resp.json()
+        except Exception:
+            return {"ok": True}
+    except requests.exceptions.ConnectionError:
+        return {"error": True, "message": (
+            f"Cannot reach backend at {BASE_URL} — is the FastAPI server running?")}
+    except requests.exceptions.Timeout:
+        return {"error": True, "message": f"Backend request timed out after {TIMEOUT_S}s."}
+    except requests.exceptions.HTTPError as exc:
+        code = exc.response.status_code if exc.response is not None else "?"
+        body = ""
+        try:
+            if exc.response is not None:
+                # FastAPI puts the message under "detail"
+                body = exc.response.json().get("detail", exc.response.text[:300])
+        except Exception:
+            body = exc.response.text[:300] if exc.response is not None else ""
+        return {"error": True, "message": f"{body}" or f"Backend returned HTTP {code}.",
+                "status": code}
+    except Exception as exc:
+        return {"error": True, "message": str(exc)}
+
+
 def _get(endpoint: str, params: Optional[dict] = None) -> dict:
     """
     Always returns a dict — either the parsed JSON response (which may
@@ -247,6 +279,31 @@ def fetch_drives() -> dict:
 def fetch_costs() -> dict:
     """Calls GET /api/v1/costs. Returns {"items": [...]} or error dict."""
     return _get(f"{API_PREFIX}/costs")
+
+
+# ── Database write helpers (copy / create / edit / delete) ─────────────────
+# The key field in each table's URL path.
+DB_KEYFIELD = {
+    "materials": "name", "bearings": "name", "gearboxes": "model",
+    "motors": "model", "drives": "model", "costs": "item",
+}
+
+
+def db_create(table: str, payload: dict) -> dict:
+    """POST a new (or copied) record. Returns the created row or an error dict."""
+    return _write("POST", f"{API_PREFIX}/{table}", payload)
+
+
+def db_update(table: str, key: str, payload: dict) -> dict:
+    """PUT an edit to a custom record. Returns the row or an error dict."""
+    from urllib.parse import quote
+    return _write("PUT", f"{API_PREFIX}/{table}/{quote(str(key), safe='')}", payload)
+
+
+def db_delete(table: str, key: str) -> dict:
+    """DELETE a custom record. Returns {"deleted": ...} or an error dict."""
+    from urllib.parse import quote
+    return _write("DELETE", f"{API_PREFIX}/{table}/{quote(str(key), safe='')}")
 
 
 def save_project(meta: dict) -> dict:

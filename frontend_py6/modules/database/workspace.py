@@ -55,13 +55,17 @@ from PySide6.QtWidgets import (
     QWidget, QFrame, QLabel, QLineEdit, QComboBox, QPushButton,
     QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QHeaderView, QAbstractItemView, QStackedWidget,
+    QDialog, QFormLayout, QDialogButtonBox, QScrollArea, QMessageBox,
 )
 from PySide6.QtCore import Qt, QObject, QThread, Signal
 from PySide6.QtGui import QColor
 
+from core import icons
+from core.api_client import db_create, db_update, db_delete, DB_KEYFIELD
+
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
-    PRIMARY, SUCCESS, WARNING, DANGER, TEAL, PURPLE, PROCESS_ACCENT,
+    PRIMARY, SUCCESS, WARNING, DANGER, TEAL, PURPLE, PROCESS_ACCENT, ACCENT,
 )
 from core.api_client import (
     fetch_materials, fetch_bearings, fetch_gearboxes,
@@ -303,6 +307,130 @@ class _LoadWorker(QObject):
         self.finished.emit(self._id, rows)
 
 
+def _coerce(original: Any, text: str) -> Any:
+    """Coerce an edited string back to a sensible type for the API.
+
+    Uses the original value's type as a hint (copy/edit); for a blank cell or a
+    brand-new record it infers int/float/str from the text.
+    """
+    text = text.strip()
+    if text == "":
+        return None
+    if isinstance(original, bool):
+        return text.lower() in ("1", "true", "yes", "y")
+    if isinstance(original, int):
+        try:
+            return int(text)
+        except ValueError:
+            try:
+                return float(text)
+            except ValueError:
+                return text
+    if isinstance(original, float):
+        try:
+            return float(text)
+        except ValueError:
+            return text
+    if isinstance(original, str):
+        return text
+    # original is None / unknown → infer
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+class _RecordDialog(QDialog):
+    """Modal form to create, copy or edit one database record.
+
+    Fields are built from the record dict (real column names), so a copied row
+    round-trips every value correctly. The key field is editable for new/copied
+    records and locked when editing an existing custom row.
+    """
+
+    # Fields never shown/edited.
+    _HIDDEN = {"id", "custom"}
+
+    def __init__(self, title: str, key_field: str, record: dict,
+                 lock_key: bool, parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(460)
+        self.setStyleSheet(
+            f"QDialog {{ background: {PANEL}; }} "
+            f"QLabel {{ color: {TEXT2}; font-size: 15px; }} "
+            f"QLineEdit {{ background: {BG}; border: 1px solid {BORDER}; "
+            f"border-radius: 4px; padding: 5px 8px; color: {TEXT}; font-size: 15px; }} "
+            f"QLineEdit:focus {{ border: 1px solid {PRIMARY}; }} "
+            f"QLineEdit:disabled {{ color: {TEXT3}; }}"
+        )
+        self._key_field = key_field
+        self._origin: dict[str, Any] = {}
+        self._fields: dict[str, QLineEdit] = {}
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 14, 16, 14)
+        outer.setSpacing(10)
+
+        hint = QLabel("Editing a custom record" if lock_key
+                      else "New record — set a unique "
+                           f"{key_field}, then adjust values. Saved as a custom entry.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet(f"color: {MUTED}; font-size: 14px;")
+        outer.addWidget(hint)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        form_host = QWidget()
+        form = QFormLayout(form_host)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        form.setSpacing(7)
+
+        # Key field first, then the rest in stable order.
+        keys = [key_field] + [k for k in record.keys()
+                              if k not in self._HIDDEN and k != key_field
+                              and not k.startswith("_")]
+        for k in keys:
+            if k in self._HIDDEN or k.startswith("_"):
+                continue
+            val = record.get(k)
+            self._origin[k] = val
+            ed = QLineEdit("" if val is None else str(val))
+            if k == key_field and lock_key:
+                ed.setReadOnly(True)
+            self._fields[k] = ed
+            form.addRow(QLabel(k), ed)
+
+        scroll.setWidget(form_host)
+        outer.addWidget(scroll, 1)
+
+        btns = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save
+            | QDialogButtonBox.StandardButton.Cancel)
+        btns.button(QDialogButtonBox.StandardButton.Save).setStyleSheet(
+            f"background: {PRIMARY}; color: white; padding: 6px 16px; "
+            f"border-radius: 5px; font-weight: 600;")
+        btns.accepted.connect(self._on_accept)
+        btns.rejected.connect(self.reject)
+        outer.addWidget(btns)
+
+    def _on_accept(self) -> None:
+        if not self._fields[self._key_field].text().strip():
+            QMessageBox.warning(self, "Missing value",
+                                f"The {self._key_field} is required.")
+            return
+        self.accept()
+
+    def values(self) -> dict:
+        return {k: _coerce(self._origin.get(k), ed.text())
+                for k, ed in self._fields.items()}
+
+
 class _TablePane(QWidget):
     """Search bar + filter + table for one reference table."""
 
@@ -355,6 +483,37 @@ class _TablePane(QWidget):
             f"color: {MUTED}; font-size: 16px; padding: 0 4px;"
         )
         bar.addWidget(self._count)
+        bar.addStretch(0)
+
+        # ── Copy / create / edit / delete actions ──────────────────────────
+        self._key_field = DB_KEYFIELD.get(spec["id"], "name")
+
+        def _mk(txt, icon_name, color):
+            b = QPushButton("  " + txt)
+            b.setIcon(icons.icon(icon_name, color, 15))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(
+                f"QPushButton {{ background: {PANEL2}; color: {TEXT2}; "
+                f"border: 1px solid {BORDER}; border-radius: 5px; "
+                f"padding: 5px 11px; font-size: 15px; font-weight: 600; }}"
+                f"QPushButton:hover {{ background: {BORDER}; color: {TEXT}; }}"
+                f"QPushButton:disabled {{ color: {TEXT3}; }}"
+            )
+            return b
+
+        self._btn_new = _mk("New", "sparkles", SUCCESS)
+        self._btn_copy = _mk("Copy", "layers", PRIMARY)
+        self._btn_edit = _mk("Edit", "wrench", WARNING)
+        self._btn_del = _mk("Delete", "x-circle", DANGER)
+        self._btn_new.clicked.connect(self._on_new)
+        self._btn_copy.clicked.connect(self._on_copy)
+        self._btn_edit.clicked.connect(self._on_edit)
+        self._btn_del.clicked.connect(self._on_delete)
+        for b in (self._btn_new, self._btn_copy, self._btn_edit, self._btn_del):
+            bar.addWidget(b)
+        self._btn_copy.setEnabled(False)
+        self._btn_edit.setEnabled(False)
+        self._btn_del.setEnabled(False)
         layout.addLayout(bar)
 
         self._table = QTableWidget()
@@ -382,7 +541,96 @@ class _TablePane(QWidget):
                 background-color: rgba(74,158,255,0.18); color: {TEXT};
             }}
         """)
+        self._table.itemSelectionChanged.connect(self._update_buttons)
         layout.addWidget(self._table, 1)
+
+    # ── copy / create / edit / delete ──────────────────────────────────────
+
+    def _selected_row(self) -> Optional[dict]:
+        items = self._table.selectedItems()
+        if not items:
+            return None
+        first = self._table.item(items[0].row(), 0)
+        if first is None:
+            return None
+        row = first.data(Qt.ItemDataRole.UserRole)
+        return row if isinstance(row, dict) else None
+
+    def _update_buttons(self) -> None:
+        row = self._selected_row()
+        has = row is not None
+        is_custom = bool(row.get("custom")) if row else False
+        self._btn_copy.setEnabled(has)
+        self._btn_edit.setEnabled(is_custom)
+        self._btn_del.setEnabled(is_custom)
+
+    def _reload(self) -> None:
+        res = self._spec["fetch"]()
+        if isinstance(res, dict) and not res.get("error"):
+            self.set_rows(res.get("items", []))
+
+    def _write_result(self, res: dict, ok_msg: str) -> bool:
+        if isinstance(res, dict) and res.get("error"):
+            QMessageBox.critical(self, "Database", str(res.get("message", "Write failed.")))
+            return False
+        self._reload()
+        return True
+
+    def _dialog(self, title: str, record: dict, lock_key: bool) -> Optional[dict]:
+        dlg = _RecordDialog(title, self._key_field, record, lock_key, self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            return dlg.values()
+        return None
+
+    def _template(self) -> dict:
+        """Blank record with every editable field, drawn from existing rows."""
+        keys: dict[str, Any] = {self._key_field: ""}
+        for r in self._rows[:5]:
+            for k in r.keys():
+                keys.setdefault(k, None)
+        return keys
+
+    def _on_new(self) -> None:
+        vals = self._dialog(f"New {self._spec['label'][:-1]}", self._template(), lock_key=False)
+        if vals is None:
+            return
+        self._write_result(db_create(self._spec["id"], vals), "Created")
+
+    def _on_copy(self) -> None:
+        row = self._selected_row()
+        if row is None:
+            return
+        rec = {k: v for k, v in row.items() if k not in ("id", "custom")}
+        rec[self._key_field] = f"{rec.get(self._key_field, '')} copy"
+        vals = self._dialog(f"Copy {self._spec['label'][:-1]}", rec, lock_key=False)
+        if vals is None:
+            return
+        self._write_result(db_create(self._spec["id"], vals), "Copied")
+
+    def _on_edit(self) -> None:
+        row = self._selected_row()
+        if row is None or not row.get("custom"):
+            return
+        key_val = row.get(self._key_field)
+        rec = {k: v for k, v in row.items() if k not in ("id", "custom")}
+        vals = self._dialog(f"Edit {self._spec['label'][:-1]}", rec, lock_key=True)
+        if vals is None:
+            return
+        self._write_result(db_update(self._spec["id"], key_val, vals), "Updated")
+
+    def _on_delete(self) -> None:
+        row = self._selected_row()
+        if row is None or not row.get("custom"):
+            return
+        key_val = row.get(self._key_field)
+        if QMessageBox.question(
+            self, "Delete record",
+            f"Delete the custom {self._spec['label'][:-1].lower()} '{key_val}'?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self._write_result(db_delete(self._spec["id"], key_val), "Deleted")
 
     # ── data ──────────────────────────────────────────────────────────────
 
@@ -455,6 +703,9 @@ class _TablePane(QWidget):
                     v = row.get(key)
                     text = "—" if v is None or v == "" else str(v)
 
+                is_custom = bool(row.get("custom"))
+                if key in (self._key_field, "name", "model", "item") and is_custom:
+                    text = "● " + text   # mark user-created rows
                 item = QTableWidgetItem(text)
                 if right:
                     item.setTextAlignment(
@@ -463,14 +714,17 @@ class _TablePane(QWidget):
                     )
                 if colour:
                     item.setForeground(QColor(colour))
-                elif key == "name" or key == "model" or key == "item":
-                    item.setForeground(QColor(TEXT))
+                elif key in (self._key_field, "name", "model", "item"):
+                    item.setForeground(QColor(ACCENT if is_custom else TEXT))
                 if tip:
                     item.setToolTip(tip)
+                if c == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, row)
                 self._table.setItem(r, c, item)
 
         self._table.resizeColumnsToContents()
         self._table.setSortingEnabled(True)
+        self._update_buttons()
 
 
 class DatabaseWorkspace(ModuleWorkspace):
@@ -497,7 +751,7 @@ class DatabaseWorkspace(ModuleWorkspace):
         self._stack = QStackedWidget()
         self._panes: dict[str, _TablePane] = {}
         for tid, spec in TABLES.items():
-            pane = _TablePane(spec)
+            pane = _TablePane({**spec, "id": tid})
             self._panes[tid] = pane
             self._stack.addWidget(pane)
         layout.addWidget(self._stack, 1)
