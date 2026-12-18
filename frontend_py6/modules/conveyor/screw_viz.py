@@ -43,7 +43,7 @@ from core.theme import (
 )
 
 # ── Drawing-specific colours not in the shared UI palette ────────────────
-# (same pattern as bucket-elevator's ElevatorSchematic DRAWING dict —
+# (a schematic DRAWING dict —
 # kept local since these are only meaningful inside this drawing)
 _DRAW = {
     "trough_top":    "#17304d",

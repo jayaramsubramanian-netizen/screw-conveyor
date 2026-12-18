@@ -128,10 +128,6 @@ class AppTitleBar(QFrame):
         )
         module_layout.addWidget(badge)
 
-        be_pill = ModulePill("box", "Bucket Elevator", active=False, enabled=False)
-        be_pill.setToolTip("Launch the Bucket Elevator application separately")
-        module_layout.addWidget(be_pill)
-
         layout.addWidget(module_bar)
         layout.addStretch()
 

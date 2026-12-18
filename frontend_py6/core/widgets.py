@@ -1,7 +1,7 @@
 """
 widgets.py — VECTRIX™ shared primitive widgets
 ═══════════════════════════════════════════════════════════════════════════
-Direct port of the bucket-elevator equivalents — ColHeader, Placeholder,
+Shared UI primitives — ColHeader, Placeholder,
 NavTabButton, ModulePill, KpiChip, fail_warn_badges.
 No backend dependency in this file.
 

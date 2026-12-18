@@ -2,7 +2,7 @@
 api_client.py — VECTRIX™ Screw Conveyor HTTP client
 ═══════════════════════════════════════════════════════════════════════════
 Single module that owns every network call from the PySide6 frontend to
-the FastAPI backend.  Mirrors the bucket-elevator fetch_design() pattern
+the FastAPI backend.  Uses a simple synchronous fetch_design() pattern
 exactly — one synchronous requests.post() per calculation, returns a plain
 dict, never raises into the UI layer.
 
@@ -46,7 +46,7 @@ import requests
 
 BASE_URL   = "http://127.0.0.1:8000"
 API_PREFIX = "/api/v1"
-TIMEOUT_S  = 10          # seconds — same as bucket elevator
+TIMEOUT_S  = 10          # seconds
 
 # Process module id → route segment.
 # Kept as an explicit map (not identity passthrough) so a future rename

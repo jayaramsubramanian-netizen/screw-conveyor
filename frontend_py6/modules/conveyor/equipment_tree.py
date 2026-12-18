@@ -2,7 +2,7 @@
 modules/conveyor/equipment_tree.py — critical-components design tree
 ═══════════════════════════════════════════════════════════════════════════
 A hierarchical breakdown of the current design's critical components and
-their status, modelled on the bucket-elevator equipment tree:
+their status, shown as an equipment tree:
 
     PROCESS
       ├─ Material          Clinker  rho=1500 kg/m3
