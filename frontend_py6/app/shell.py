@@ -432,8 +432,8 @@ class ShellWindow(QMainWindow):
             "and the design-review sign-off.\n\n"
             "External — customer submittal: finished specification and compliance "
             "only, with methods and margins withheld.")
-        internal_btn = box.addButton("Internal (full)", QMessageBox.AcceptRole)
-        external_btn = box.addButton("External (customer)", QMessageBox.AcceptRole)
+        internal_btn = box.addButton("Internal", QMessageBox.AcceptRole)
+        external_btn = box.addButton("External", QMessageBox.AcceptRole)
         box.addButton(QMessageBox.Cancel)
         style_msgbox(box)
         box.exec()

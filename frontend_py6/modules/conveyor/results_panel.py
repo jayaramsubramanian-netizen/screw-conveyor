@@ -233,6 +233,21 @@ class _Card(QFrame):
     def _add_kv_badge(self, key: str, val: str, ok: bool) -> None:
         self._add(_kv_row_badge(key, val, ok))
 
+    def _clear_body(self) -> None:
+        """Remove EVERY widget from the body — rows, dividers and notes alike.
+
+        The old per-row clear only removed widgets tracked in self._rows, so
+        untracked dividers added each set_data() accumulated into a stack of
+        stray horizontal lines after repeated calculations."""
+        while self._body.count():
+            item = self._body.takeAt(0)
+            w = item.widget() if item is not None else None
+            if w is not None:
+                w.setParent(None)   # detach visually now, not at deleteLater
+                w.deleteLater()
+        if hasattr(self, "_rows"):
+            self._rows.clear()
+
 
 # ══════════════════════════════════════════════════════════════════════════
 # 0. ModelNumberBadge
@@ -252,10 +267,12 @@ class ModelNumberBadge(QFrame):
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
+        # Scope by objectName so the border does NOT cascade to the child
+        # labels (QLabel subclasses QFrame → bare "QFrame{border}" boxes them).
+        self.setObjectName("modelBadge")
         self.setStyleSheet(
-            f"QFrame {{" f"background-color: rgba(232,160,0,.07); "
-            f"border: 1px solid rgba(232,160,0,.3); border-radius: 8px;"
-         f"}}"
+            f"#modelBadge {{ background-color: {rgba(ACCENT, 0.07)}; "
+            f"border: 1px solid {rgba(ACCENT, 0.30)}; border-radius: 8px; }}"
         )
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 8, 14, 8)
@@ -344,38 +361,31 @@ class WarnsBanner(QWidget):
                 any_warn = True
                 row = QFrame()
                 row.setObjectName("warnRow")
-                # One border per container, scoped by objectName; a coloured
-                # left bar carries the status, text stays fully readable.
+                # Flat severity chip — subtle tint + thin border, no icon box or
+                # heavy left bar (matches the compact FAIL / WARN header chips).
                 row.setStyleSheet(
                     f"#warnRow {{"
                     f"  background-color: {rgba(color, 0.10)};"
-                    f"  border: 1px solid {rgba(color, 0.35)};"
-                    f"  border-left: 3px solid {color};"
-                    f"  border-radius: 7px;"
+                    f"  border: 1px solid {rgba(color, 0.30)};"
+                    f"  border-radius: 5px;"
                     f"}}"
                 )
                 lay = QHBoxLayout(row)
-                lay.setContentsMargins(11, 8, 11, 8)
+                lay.setContentsMargins(11, 6, 11, 6)
                 lay.setSpacing(9)
-
-                ico = QLabel()
-                ico.setPixmap(icons.pixmap(icon_name, color, 17))
-                ico.setFixedWidth(20)
-                ico.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
 
                 tag = QLabel(label)
                 tag.setStyleSheet(
                     f"color: {color}; font-size: {FS_CAPTION}px; font-weight: 800;"
-                    f" letter-spacing: .4px;"
+                    f" letter-spacing: .4px; border: none;"
                 )
-                tag.setFixedWidth(88)
+                tag.setFixedWidth(90)
                 tag.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
                 txt = QLabel(msg)
-                txt.setStyleSheet(f"color: {TEXT}; font-size: {FS_BODY}px;")
+                txt.setStyleSheet(f"color: {TEXT}; font-size: {FS_BODY}px; border: none;")
                 txt.setWordWrap(True)
 
-                lay.addWidget(ico)
                 lay.addWidget(tag)
                 lay.addWidget(txt, 1)
                 self._layout.addWidget(row)
@@ -423,10 +433,7 @@ class CapacityCard(_Card):
         )
 
         # Rebuild cleanly each call
-        for key, w in self._rows.items():
-            self._body.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
+        self._clear_body()
 
         # Capacity by section — name the governing section when multi-pitch
         # makes the inlet/outlet differ from the body.
@@ -502,10 +509,7 @@ class PowerCard(_Card):
             ("Pf", Pf, TEAL),
         ])
 
-        for key, w in self._rows.items():
-            self._body.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
+        self._clear_body()
 
         rows = [
             ("Pe friction",   f"{Pe:.3f} kW",   TEXT),
@@ -583,10 +587,7 @@ class ShaftCard(_Card):
             f"border: 1px solid {SUCCESS if ok else DANGER}55; {_BADGE_BASE}" f"}}"
         )
 
-        for w in self._rows.values():
-            self._body.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
+        self._clear_body()
 
         sf     = sa.get("sf", 0.0)
         sf_col = SUCCESS if sf >= 2.0 else (WARNING if sf >= 1.5 else DANGER)
@@ -654,10 +655,7 @@ class BearingCard(_Card):
             f"border: 1px solid {SUCCESS if ok else DANGER}55; {_BADGE_BASE}" f"}}"
         )
 
-        for w in self._rows.values():
-            self._body.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
+        self._clear_body()
 
         L10     = brg.get("L10", 0.0)
         L10_tgt = brg.get("L10_target", 20000)
@@ -715,10 +713,7 @@ class GearboxCard(_Card):
             f"border: 1px solid {SUCCESS if ok else DANGER}55; {_BADGE_BASE}" f"}}"
         )
 
-        for w in self._rows.values():
-            self._body.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
+        self._clear_body()
 
         rows = [
             ("Model",         gbx.get("model", "—"),                  TEXT),
@@ -760,10 +755,7 @@ class EfficiencyCard(_Card):
 
         self._gauge.set_score(score)
 
-        for w in self._rows.values():
-            self._body.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
+        self._clear_body()
 
         kWh_col = SUCCESS if kWh_t < 1 else (WARNING if kWh_t < 2 else DANGER)
         cap_col = SUCCESS if cap_u < 95 else (WARNING if cap_u < 110 else DANGER)
@@ -911,10 +903,10 @@ class MaterialRecsCard(QFrame):
             self._section_colors[key] = color
 
         self._notes_box = QFrame()
+        self._notes_box.setObjectName("notesBox")
         self._notes_box.setStyleSheet(
-            f"QFrame {{" f"background-color: rgba(74,158,255,.06); "
-            f"border: 1px solid rgba(74,158,255,.2); border-radius: 6px;"
-         f"}}"
+            f"#notesBox {{ background-color: {rgba(PRIMARY, 0.06)}; "
+            f"border: 1px solid {rgba(PRIMARY, 0.20)}; border-radius: 6px; }}"
         )
         notes_lay = QVBoxLayout(self._notes_box)
         notes_lay.setContentsMargins(10, 7, 10, 7)
@@ -939,8 +931,9 @@ class MaterialRecsCard(QFrame):
 
     def _build_section(self, icon: str, label: str, color: str) -> tuple[QFrame, QVBoxLayout]:
         frame = QFrame()
+        frame.setObjectName("recSection")
         frame.setStyleSheet(
-            f"QFrame {{" "background-color: rgba(0,0,0,.2); border-radius: 7px;" f"}}"
+            f"#recSection {{ background-color: {PANEL2}; border-radius: 7px; }}"
         )
         lay = QVBoxLayout(frame)
         lay.setContentsMargins(11, 9, 11, 9)
@@ -954,7 +947,7 @@ class MaterialRecsCard(QFrame):
         else:
             ico_lbl.setText(icon)
         title = QLabel(label)
-        title.setStyleSheet(f"color: {color}; font-size: 16px; font-weight: 700;")
+        title.setStyleSheet(f"color: {color}; font-size: 16px; font-weight: 700; border: none;")
         title_row.addWidget(ico_lbl)
         title_row.addWidget(title)
         title_row.addStretch()
@@ -991,9 +984,9 @@ class MaterialRecsCard(QFrame):
             for text in items:
                 lbl = QLabel(f"•  {text}")
                 lbl.setStyleSheet(
-            f"QFrame {{" f"color: #b0c8e0; font-size: 16px; "
-                    f"border-left: 2px solid {rgba(color, 0.333)}; padding-left: 7px;" f"}}"
-        )
+                    f"color: {TEXT2}; font-size: 16px; border: none; "
+                    f"border-left: 2px solid {rgba(color, 0.5)}; padding-left: 7px;"
+                )
                 lbl.setWordWrap(True)
                 items_layout.addWidget(lbl)
 
@@ -1009,7 +1002,7 @@ class MaterialRecsCard(QFrame):
         self._notes_box.setVisible(bool(notes))
         for text in notes:
             lbl = QLabel(f"•  {text}")
-            lbl.setStyleSheet(f"color: #93c5fd; font-size: 16px;")
+            lbl.setStyleSheet(f"color: {TEXT2}; font-size: 16px; border: none;")
             lbl.setWordWrap(True)
             self._notes_body.addWidget(lbl)
 
@@ -1035,9 +1028,12 @@ class FlowRegimeBar(QFrame):
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
+        # Scope by objectName so the border/background don't cascade to the
+        # child labels; theme-aware fill instead of a hardcoded dark wash.
+        self.setObjectName("regimeBar")
         self.setStyleSheet(
-            f"QFrame {{" f"background-color: rgba(16,30,48,.5); border: 1px solid {BORDER}; "
-            f"border-radius: 8px;" f"}}"
+            f"#regimeBar {{ background-color: {PANEL2}; "
+            f"border: 1px solid {BORDER}; border-radius: 8px; }}"
         )
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 8, 14, 8)
@@ -1048,19 +1044,20 @@ class FlowRegimeBar(QFrame):
         lay.addWidget(self._dot)
 
         self._name_lbl = QLabel("")
-        self._name_lbl.setStyleSheet("font-size: 16px; font-weight: 700;")
+        self._name_lbl.setStyleSheet("font-size: 16px; font-weight: 700; border: none;")
         lay.addWidget(self._name_lbl)
 
         desc_lbl = QLabel("Normal conveying regime")
-        desc_lbl.setStyleSheet(f"color: {MUTED}; font-size: 16px;")
+        desc_lbl.setStyleSheet(f"color: {MUTED}; font-size: 16px; border: none;")
         lay.addWidget(desc_lbl)
 
         lay.addStretch()
 
         self._class_badge = QLabel("")
+        self._class_badge.setObjectName("clsBadge")
         self._class_badge.setStyleSheet(
-            f"QFrame {{" f"background-color: #1c3048; color: {MUTED}; "
-            f"padding: 2px 8px; border-radius: 3px; font-size: 16px;" f"}}"
+            f"#clsBadge {{ background-color: {rgba(TEXT3, 0.14)}; color: {TEXT2}; "
+            f"padding: 2px 8px; border-radius: 3px; font-size: 16px; border: none; }}"
         )
         lay.addWidget(self._class_badge)
 
@@ -1075,7 +1072,7 @@ class FlowRegimeBar(QFrame):
         color = SUCCESS if is_normal else WARNING
 
         self._dot.setStyleSheet(
-            f"QFrame {{" f"background-color: {color}; border-radius: 3px;" f"}}"
+            f"background-color: {color}; border-radius: 3px; border: none;"
         )
         self._name_lbl.setText(regime_name)
         self._name_lbl.setStyleSheet(f"color: {color}; font-size: 16px; font-weight: 700;")
@@ -1093,10 +1090,7 @@ class CostCard(_Card):
     def set_data(self, r: dict) -> None:
         cost = r.get("cost", {})
 
-        for w in self._rows.values():
-            self._body.removeWidget(w)
-            w.deleteLater()
-        self._rows.clear()
+        self._clear_body()
 
         rows = [
             ("Steel grade",  cost.get("steel", "—"),            TEXT),

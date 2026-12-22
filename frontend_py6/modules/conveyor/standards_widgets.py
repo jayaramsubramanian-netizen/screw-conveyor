@@ -40,7 +40,7 @@ from PySide6.QtCore import Qt, Signal
 from core import icons
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
-    PRIMARY, SUCCESS, WARNING, DANGER, ACCENT, PURPLE, TEAL,
+    PRIMARY, SUCCESS, WARNING, DANGER, ACCENT, PURPLE, TEAL, rgba,
 )
 
 
@@ -113,27 +113,27 @@ class StdTabsWidget(QWidget):
 
         # λ explanation banner (static text, always visible)
         explain = QLabel(
-            "<b style='color:#4a9eff'>λ (Lambda) — how it works:</b> "
+            f"<b style='color:{PRIMARY}'>λ (Lambda) — how it works:</b> "
             "the material λ is the CEMA flight resistance factor. "
             "The standards multiplier is a method correction factor applied "
             "on top. Effective λ used in Pm = material λ × multiplier. "
             "Pm = Q_design × L × λ_eff × Ks / 367."
         )
         explain.setStyleSheet(
-            f"QWidget {{" f"background-color: rgba(74,158,255,.05); "
-            f"border: 1px solid rgba(74,158,255,.15); border-radius: 7px; "
-            f"padding: 8px 12px; color: rgba(221,234,246,.75); font-size: 16px;"
-         f"}}"
+            f"background-color: {rgba(PRIMARY, 0.06)}; "
+            f"border: 1px solid {rgba(PRIMARY, 0.18)}; border-radius: 7px; "
+            f"padding: 8px 12px; color: {TEXT2}; font-size: 16px;"
         )
         explain.setWordWrap(True)
         outer.addWidget(explain)
 
-        # Active standard info box
+        # Active standard info box — scoped by objectName so the border does
+        # not cascade onto the child labels (the box-in-box look).
         self._info_box = QFrame()
+        self._info_box.setObjectName("infoBox")
         self._info_box.setStyleSheet(
-            f"QWidget {{" f"background-color: rgba(232,160,0,.06); "
-            f"border: 1px solid rgba(232,160,0,.2); border-radius: 7px;"
-         f"}}"
+            f"#infoBox {{ background-color: {rgba(ACCENT, 0.06)}; "
+            f"border: 1px solid {rgba(ACCENT, 0.20)}; border-radius: 7px; }}"
         )
         info_lay = QVBoxLayout(self._info_box)
         info_lay.setContentsMargins(10, 8, 10, 8)
