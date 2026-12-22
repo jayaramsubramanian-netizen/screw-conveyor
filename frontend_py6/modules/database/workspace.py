@@ -55,7 +55,7 @@ from PySide6.QtWidgets import (
     QWidget, QFrame, QLabel, QLineEdit, QComboBox, QPushButton,
     QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QHeaderView, QAbstractItemView, QStackedWidget,
-    QDialog, QFormLayout, QDialogButtonBox, QScrollArea, QMessageBox,
+    QDialog, QFormLayout, QDialogButtonBox, QScrollArea,
 )
 from PySide6.QtCore import Qt, QObject, QThread, Signal
 from PySide6.QtGui import QColor
@@ -421,8 +421,8 @@ class _RecordDialog(QDialog):
 
     def _on_accept(self) -> None:
         if not self._fields[self._key_field].text().strip():
-            QMessageBox.warning(self, "Missing value",
-                                f"The {self._key_field} is required.")
+            from core.message import warn
+            warn(self, "Missing value", f"The {self._key_field} is required.")
             return
         self.accept()
 
@@ -571,7 +571,8 @@ class _TablePane(QWidget):
 
     def _write_result(self, res: dict, ok_msg: str) -> bool:
         if isinstance(res, dict) and res.get("error"):
-            QMessageBox.critical(self, "Database", str(res.get("message", "Write failed.")))
+            from core.message import error
+            error(self, "Database", str(res.get("message", "Write failed.")))
             return False
         self._reload()
         return True
@@ -623,12 +624,11 @@ class _TablePane(QWidget):
         if row is None or not row.get("custom"):
             return
         key_val = row.get(self._key_field)
-        if QMessageBox.question(
+        from core.message import confirm
+        if not confirm(
             self, "Delete record",
             f"Delete the custom {self._spec['label'][:-1].lower()} '{key_val}'?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        ) != QMessageBox.StandardButton.Yes:
+            default_ok=False):
             return
         self._write_result(db_delete(self._spec["id"], key_val), "Deleted")
 

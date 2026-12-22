@@ -484,10 +484,11 @@ class ConveyorWorkspace(ModuleWorkspace):
         Internal pulls in the sensitivity sweeps and the design-review record;
         external is the IP-safe deliverable (spec + compliance only).
         """
-        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from PySide6.QtWidgets import QFileDialog
+        from core.message import info, error
         if not self._last_results:
-            QMessageBox.information(
-                self, "Report", "Run a calculation first — there's no design to report yet.")
+            info(self, "Report",
+                 "Run a calculation first — there's no design to report yet.")
             return
         payload = self._sidebar.get_payload()
         results = self._last_results
@@ -519,7 +520,7 @@ class ConveyorWorkspace(ModuleWorkspace):
             build_report(payload, results, path, scope=scope,
                          review=review, sensitivity=sensitivity)
         except Exception as exc:  # pragma: no cover
-            QMessageBox.critical(self, "Report", f"Could not generate the report:\n{exc}")
+            error(self, "Report", "Could not generate the report.", str(exc))
             return
         self._open_report(path)
 

@@ -36,7 +36,7 @@ from core.theme import (
     CALC_TABS, PAGE_META, PAGE_GROUPS,
     TAB_PILL_HEIGHT, TAB_PILL_RADIUS,
     MODULE_PILL_HEIGHT, MODULE_PILL_RADIUS,
-    current_mode,
+    current_mode, rgba,
 )
 from core import icons
 from core.widgets import (
@@ -121,10 +121,9 @@ class AppTitleBar(QFrame):
 
         badge = QLabel("VECTOMEC™")
         badge.setStyleSheet(
-            f"QFrame {{" f"background-color: rgba(255,255,255,.18); color: white; "
+            f"QLabel {{ background-color: {rgba(ACCENT, 0.16)}; color: {ACCENT}; "
             f"border-radius: 999px; padding: 2px 8px; "
-            f"font-size: 16px; font-weight: 700;"
-         f"}}"
+            f"font-size: 16px; font-weight: 700; }}"
         )
         module_layout.addWidget(badge)
 

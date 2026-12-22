@@ -51,6 +51,7 @@ from PySide6.QtGui import QShortcut, QKeySequence
 from core.theme import BG
 from core.api_client import health_check
 from core.app_meta import APP_NAME, PROJECT_EXT
+from core.message import confirm, info, error, style_msgbox
 from modules.base import ModuleWorkspace
 
 from .chrome import AppTitleBar, PageMenuBar, TopNav
@@ -226,15 +227,10 @@ class ShellWindow(QMainWindow):
     # ── project document (save / open / new) ──────────────────────────────
 
     def _on_new_project(self) -> None:
-        from PySide6.QtWidgets import QMessageBox
-        resp = QMessageBox.question(
-            self, "New Project",
-            "Start a new project?\n\nThis clears the current project details "
-            "and resets the active module's inputs to defaults.",
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
-        )
-        if resp != QMessageBox.StandardButton.Ok:
+        if not confirm(
+                self, "New Project", "Start a new project?",
+                "This clears the current project details and resets the active "
+                "module's inputs to defaults.", default_ok=False):
             return
         self._project_path = None
         self._project_meta = ProjectMeta()
@@ -253,7 +249,7 @@ class ShellWindow(QMainWindow):
         try:
             doc = load_project_file(path)
         except ProjectError as exc:
-            QMessageBox.critical(self, "Open Design", str(exc))
+            error(self, "Open Design", str(exc))
             return
 
         # Switch to the saved module if it isn't the active one.
@@ -265,9 +261,9 @@ class ShellWindow(QMainWindow):
         try:
             target.receive_payload(doc.inputs)
         except Exception as exc:  # pragma: no cover - surfaced to the user
-            QMessageBox.critical(
-                self, "Open Design",
-                f"The project opened but its inputs could not be applied:\n{exc}")
+            error(self, "Open Design",
+                  "The project opened but its inputs could not be applied.",
+                  str(exc))
             return
         self._project_path = path
         self._project_meta = doc.meta
@@ -282,7 +278,7 @@ class ShellWindow(QMainWindow):
         self._write_project(self._project_path)
 
     def _on_save_design_as(self) -> None:
-        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from PySide6.QtWidgets import QFileDialog
         if self._active is None:
             return
 
@@ -311,7 +307,6 @@ class ShellWindow(QMainWindow):
             self._update_title()
 
     def _write_project(self, path: str) -> bool:
-        from PySide6.QtWidgets import QMessageBox
         if self._active is None:
             return False
         try:
@@ -321,8 +316,7 @@ class ShellWindow(QMainWindow):
                 module_label=self._active.meta.label,
                 inputs=inputs, meta=self._project_meta)
         except Exception as exc:  # pragma: no cover - surfaced to the user
-            QMessageBox.critical(self, "Save Design",
-                                 f"Could not save the project:\n{exc}")
+            error(self, "Save Design", "Could not save the project.", str(exc))
             return False
         return True
 
@@ -375,29 +369,23 @@ class ShellWindow(QMainWindow):
         choice and relaunch — the app comes back in the new theme."""
         import os
         import sys
-        from PySide6.QtWidgets import QMessageBox
         from core import theme
 
         new_mode = "light" if theme.current_mode() == "dark" else "dark"
-        theme.save_mode(new_mode)
 
-        resp = QMessageBox.question(
-            self, "Switch theme",
-            f"Switch to the {new_mode} theme?\n\nThe app will relaunch to apply it.",
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Ok,
-        )
-        if resp != QMessageBox.StandardButton.Ok:
+        if not confirm(
+                self, "Switch theme", f"Switch to the {new_mode} theme?",
+                "The app will relaunch to apply it.", default_ok=True):
             return
+        theme.save_mode(new_mode)
         # Relaunch this process so every widget rebuilds against the new palette.
         try:
             QApplication.quit()
             os.execv(sys.executable, self._relaunch_command())
         except Exception:
             # Fallback: ask the user to restart manually.
-            QMessageBox.information(
-                self, "Switch theme",
-                f"Please restart the app to apply the {new_mode} theme.")
+            info(self, "Switch theme",
+                 f"Please restart the app to apply the {new_mode} theme.")
 
     @staticmethod
     def _relaunch_command() -> list[str]:
@@ -428,15 +416,15 @@ class ShellWindow(QMainWindow):
 
         ctx = self._active.report_context() if self._active is not None else None
         if not ctx:
-            QMessageBox.information(
-                self, "PDF Report",
-                "Run a calculation first — there's no design to report yet.")
+            info(self, "PDF Report",
+                 "Run a calculation first — there's no design to report yet.")
             return
 
         # Ask which report to produce. Internal = full design record (calcs,
         # margins, sensitivity, review sign-off); External = IP-safe customer
         # submittal (finished spec + compliance only).
         box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle("PDF Report")
         box.setText("Which report do you want to generate?")
         box.setInformativeText(
@@ -447,6 +435,7 @@ class ShellWindow(QMainWindow):
         internal_btn = box.addButton("Internal (full)", QMessageBox.AcceptRole)
         external_btn = box.addButton("External (customer)", QMessageBox.AcceptRole)
         box.addButton(QMessageBox.Cancel)
+        style_msgbox(box)
         box.exec()
         clicked = box.clickedButton()
         if clicked not in (internal_btn, external_btn):
@@ -481,8 +470,7 @@ class ShellWindow(QMainWindow):
             from modules.conveyor.report import build_report
             build_report(ctx["payload"], ctx["results"], path, scope=scope)
         except Exception as exc:  # pragma: no cover - surfaced to the user
-            QMessageBox.critical(self, "PDF Report",
-                                 f"Could not generate the report:\n{exc}")
+            error(self, "PDF Report", "Could not generate the report.", str(exc))
             return
 
         self._open_file(path)
