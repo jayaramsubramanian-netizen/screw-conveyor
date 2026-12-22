@@ -63,7 +63,7 @@ _DEFAULTS: dict[str, Any] = {
     "pod": 80.0, "pwall": 8.0, "sallow": 40.0,
     "support_cond": "pinfix",
     "ft": 0.008, "wa": 0.003, "temp_c": 20.0,
-    "brg": "UC210", "gbx": "GB-40k",
+    "brg": "UC210", "gbx": "auto",
     "bload": 0.0, "hangers": 0,
     "lam_factor": 1.0, "contAFact": False,
     "use_fill_coupling": False,
@@ -455,7 +455,7 @@ class InputSidebarPanel(QWidget):
         self._brg.addItem(_DEFAULTS["brg"])
         self._gbx = QComboBox()
         self._gbx.setFixedHeight(26)
-        self._gbx.addItem(_DEFAULTS["gbx"])
+        self._gbx.addItem("Auto (VECTRIX™)", "auto")
         # Motor — optional; blank means "size only, no drive-train check".
         self._motor = QComboBox()
         self._motor.setFixedHeight(26)
@@ -661,11 +661,15 @@ class InputSidebarPanel(QWidget):
         gbx_result = fetch_gearboxes()
         if not gbx_result.get("error"):
             items = gbx_result.get("items", [])
-            current = self._gbx.currentText()
+            current = self._gbx.currentData() or self._gbx.currentText()
             self._gbx.clear()
+            # Auto first — engine sizes the gearbox to the duty torque.
+            self._gbx.addItem("Auto (VECTRIX™)", "auto")
             for g in items:
                 self._gbx.addItem(g.get("model", ""), g.get("model", ""))
-            idx = self._gbx.findText(current)
+            idx = self._gbx.findData(current)
+            if idx < 0:
+                idx = self._gbx.findText(current)
             if idx >= 0:
                 self._gbx.setCurrentIndex(idx)
 
@@ -821,7 +825,7 @@ class InputSidebarPanel(QWidget):
             "temp_c":           self._temp_c.value(),
             # F
             "brg":              self._brg.currentText(),
-            "gbx":              self._gbx.currentText(),
+            "gbx":              self._gbx.currentData() or self._gbx.currentText(),
             "bload":            bload_raw if bload_raw > 0 else None,
             "hangers":          han_raw   if han_raw   > 0 else None,
             # Drive train

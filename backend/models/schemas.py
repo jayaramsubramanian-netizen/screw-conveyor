@@ -61,7 +61,7 @@ class EngineInput(BaseModel):
 
     # Drive
     brg:            str   = "UC210"
-    gbx:            str   = "GB-40k"
+    gbx:            str   = "auto"
     bload:          Optional[float] = None
     hangers:        Optional[int]   = None
     duty:           int   = Field(8, ge=1, le=24)

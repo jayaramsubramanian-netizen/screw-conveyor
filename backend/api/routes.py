@@ -70,10 +70,18 @@ def get_brg(name: str, db: Session) -> dict:
 
 
 def get_gbx(model: str, db: Session) -> dict:
-    g = db.query(Gearbox).filter(Gearbox.model == model).first()
-    if not g:
-        g = db.query(Gearbox).order_by(Gearbox.Tn).first()
-    return {k: getattr(g, k) for k in ["model","Tn","Pkw","type","eta","ratio_min","ratio_max"]}
+    """Resolve the selected gearbox, or hand the engine an auto sentinel.
+
+    An explicit, existing model is returned as-is. A blank, "auto", or unknown
+    model returns {"auto": True} so the engine sizes the gearbox to the duty
+    torque — never a silent fall-back to the smallest catalogue unit.
+    """
+    if model and model.lower() != "auto":
+        g = db.query(Gearbox).filter(Gearbox.model == model).first()
+        if g:
+            return {k: getattr(g, k)
+                    for k in ["model","Tn","Pkw","type","eta","ratio_min","ratio_max"]}
+    return {"auto": True}
 
 
 # Synchronous speeds (rpm) by pole count, 50/60 Hz, less typical slip.
@@ -273,9 +281,9 @@ def family(payload: FamilyInput, db: Session = Depends(get_db)):
             for N in Ns:
                 try:
                     brg_row = db.query(Bearing).filter(Bearing.bore >= D * 200 * 0.18).order_by(Bearing.bore).first()
-                    gbx_row = db.query(Gearbox).order_by(Gearbox.Tn).first()
                     brg = {k: getattr(brg_row, k) for k in ["name","C","C0","p","bore"]}
-                    gbx = {k: getattr(gbx_row, k) for k in ["model","Tn","Pkw","type"]}
+                    # Let the engine size the gearbox to each design point's duty.
+                    gbx = {"auto": True}
 
                     inp = {
                         "D": D, "L": L, "N": N, "P": D,

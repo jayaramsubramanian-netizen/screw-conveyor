@@ -556,6 +556,51 @@ def gearbox_service_factor(mat: dict, hours_per_day: int = 8) -> float:
     return sf
 
 
+_GBX_COLS = ["model", "Tn", "Pkw", "type", "eta", "ratio_min", "ratio_max"]
+
+
+def auto_select_gearbox(db, Ts_Nm: float, service_factor: float,
+                        reduction_req: float | None = None) -> dict | None:
+    """Pick the smallest catalogue gearbox adequate for the duty.
+
+    'Adequate' means its rated torque, derated by the service factor, still
+    covers the startup torque — i.e. Tn ≥ Ts × SF (so Tn/SF ≥ Ts, the same
+    test the drive checks apply). Among the torque-adequate units, prefer the
+    smallest one whose reduction range can also cover the required reduction,
+    when that is known. Returns a gbx dict shaped like get_gbx(), or None when
+    no catalogue is available. If nothing is big enough, returns the largest
+    unit so the downstream check still fails honestly rather than silently
+    passing on an undersized box.
+    """
+    if db is None:
+        return None
+    try:
+        from backend.models.tables import Gearbox
+    except Exception:
+        return None
+
+    rows = db.query(Gearbox).order_by(Gearbox.Tn).all()
+    if not rows:
+        return None
+
+    def to_dict(g) -> dict:
+        return {k: getattr(g, k, None) for k in _GBX_COLS}
+
+    need = Ts_Nm * max(service_factor, 1e-6)          # required rated torque
+    adequate = [g for g in rows if (g.Tn or 0) >= need - 1e-6]
+    if not adequate:
+        return to_dict(rows[-1])                      # largest; will flag FAIL
+
+    if reduction_req and reduction_req > 0:
+        ratio_fit = [
+            g for g in adequate
+            if (g.ratio_min or 0) <= reduction_req <= (g.ratio_max or 1e12)
+        ]
+        if ratio_fit:
+            return to_dict(ratio_fit[0])              # smallest Tn that fits ratio
+    return to_dict(adequate[0])                       # smallest torque-adequate
+
+
 # ── DRIVE TRAIN ────────────────────────────────────────────────────
 def drive_train(
     motor: dict,
@@ -897,6 +942,24 @@ def build_warns(inp: dict, R_partial: dict, mat: dict) -> dict:
         opt.append(
             f"Auto-selected {hgr_count} intermediate hanger bearing{'s' if hgr_count != 1 else ''} "
             f"at {hgr_span:.1f}m span (CEMA) — {hgr_count+1} spans, {hgr_count+2} total shaft supports."
+        )
+
+    # Gearbox auto-select / adequacy
+    gbx_r = R_partial.get("gbx_r", {})
+    Ts_val = tor_r.get("Ts")
+    if gbx_r.get("auto_selected") and gbx_r.get("model"):
+        opt.append(
+            f"Auto-selected gearbox {gbx_r.get('model')} "
+            f"(Tn {gbx_r.get('Tn', 0):,.0f} Nm, derated {gbx_r.get('Tn_derated', 0):,.0f} Nm "
+            f"at SF {gbx_r.get('agma_sf', 0):.2f}) for Ts {Ts_val or 0:,.0f} Nm."
+        )
+    if gbx_r.get("tOk") is False:
+        crit.append(
+            f"Gearbox {gbx_r.get('model') or '(selected)'} rated torque "
+            f"{gbx_r.get('Tn', 0):,.0f} Nm (derated {gbx_r.get('Tn_derated', 0):,.0f} Nm) "
+            f"is below the {Ts_val or 0:,.0f} Nm startup torque — no catalogue unit "
+            f"covers this duty; increase the shaft speed/diameter to cut torque or "
+            f"add a larger gearbox to the database."
         )
 
     return {"crit": crit, "adv": adv, "opt": opt}
@@ -1395,6 +1458,27 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             brg_adequate = brg_row.name
 
     # ── Gearbox ─────────────────────────────────────────────────
+    # Auto-size when no gearbox was chosen (model "auto", blank, or unknown —
+    # get_gbx() hands us {"auto": True} for those). Size to the startup torque
+    # and, when a motor is known, the required reduction.
+    gbx_auto_selected = False
+    if not gbx or gbx.get("auto"):
+        _mrec = inp.get("_motor_rec")
+        reduction_req = None
+        if _mrec and N > 0:
+            _hz = int(inp.get("supply_hz", 50) or 50)
+            _m_rpm = float(_mrec.get("rpm60" if _hz == 60 else "rpm50", 0) or 0)
+            _belt = (float(inp.get("belt_ratio", 1.0) or 1.0)
+                     if inp.get("drive_config") == "belt" else 1.0)
+            if _m_rpm > 0 and _belt > 0:
+                reduction_req = (_m_rpm / N) / _belt
+        _sel = auto_select_gearbox(db, Ts, agma_sf, reduction_req)
+        if _sel:
+            gbx = _sel
+            gbx_auto_selected = True
+        elif not gbx:
+            gbx = {}
+
     Tn_gbx      = gbx.get("Tn", 40000)
     Tn_derated  = round(Tn_gbx / agma_sf)
     gbx_ok      = Ts <= Tn_derated
@@ -1540,6 +1624,8 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "Tn_derated": Tn_derated, "tOk": gbx_ok,
             "pOk": Pt <= gbx.get("Pkw", 999),
             "agma_sf": agma_sf,
+            "auto_selected": gbx_auto_selected,
+            "ratio_min": gbx.get("ratio_min"), "ratio_max": gbx.get("ratio_max"),
         },
         "drive": drive,
         "eff": {
