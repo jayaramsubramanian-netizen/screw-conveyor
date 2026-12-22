@@ -98,15 +98,20 @@ class ReviewPanel(QScrollArea):
         grid.addWidget(self._lbl("Role"), 0, 0)
         grid.addWidget(self._lbl("Name"), 0, 1)
         grid.addWidget(self._lbl("Date"), 0, 2)
+        self._sign_btn: dict[str, QPushButton] = {}
+        self._role_title = {"designer": "Designed by", "checker": "Checked by",
+                            "approver": "Approved by"}
         for i, (role, title) in enumerate(
                 [("designer", "Designed by"), ("checker", "Checked by"),
                  ("approver", "Approved by")], start=1):
             grid.addWidget(self._lbl(title), i, 0)
+            self._le[role].setPlaceholderText("unsigned")
             grid.addWidget(self._le[role], i, 1)
             self._date[role].setStyleSheet(f"color: {TEXT2}; font-size: 14px;")
             grid.addWidget(self._date[role], i, 2)
             b = QPushButton("Sign"); b.setStyleSheet(self._btn_qss(SUCCESS))
             b.clicked.connect(lambda _c=False, r=role: self._sign(r))
+            self._sign_btn[role] = b
             grid.addWidget(b, i, 3)
         grid.setColumnStretch(1, 1)
         sl.addLayout(grid)
@@ -199,8 +204,14 @@ class ReviewPanel(QScrollArea):
         self._notes.setPlainText(rv.get("notes", ""))
         for role in ("designer", "checker", "approver"):
             d = rv.get(role, {}) or {}
-            self._le[role].setText(d.get("name", ""))
-            self._date[role].setText(d.get("date") or "—")
+            name = d.get("name", "")
+            when = d.get("date") or ""
+            if name and when:
+                self._set_signed(role, name, when)
+            else:
+                self._set_unsigned(role)
+                if name:
+                    self._le[role].setText(name)
 
     def _build_checklist(self, rows) -> None:
         while self._check_host.count():
@@ -235,9 +246,77 @@ class ReviewPanel(QScrollArea):
         rv["acks"] = {lbl: b.isChecked() for lbl, b in self._ack_boxes.items()}
         return rv
 
-    # ── actions ──────────────────────────────────────────────────────────────
+    # ── sign-off (separation of duties) ────────────────────────────────────
+    def _le_qss_locked(self) -> str:
+        return (f"QLineEdit {{ background: {PANEL2}; border: 1px solid {BORDER}; "
+                f"border-radius: 4px; color: {TEXT2}; font-size: 15px; "
+                f"padding: 4px 7px; }}")
+
+    def _signed_names(self, exclude_role: str = "") -> dict:
+        """casefolded signer name -> role, for roles already signed."""
+        out: dict[str, str] = {}
+        for role in ("designer", "checker", "approver"):
+            if role == exclude_role:
+                continue
+            if self._date[role].text() not in ("", "—"):
+                nm = self._le[role].text().strip().casefold()
+                if nm:
+                    out[nm] = role
+        return out
+
+    def _set_signed(self, role: str, name: str, when: str) -> None:
+        self._le[role].setText(name)
+        self._le[role].setReadOnly(True)
+        self._le[role].setStyleSheet(self._le_qss_locked())
+        self._date[role].setText(when)
+        self._sign_btn[role].setText("Revoke")
+        self._sign_btn[role].setStyleSheet(self._btn_qss(DANGER))
+
+    def _set_unsigned(self, role: str) -> None:
+        self._le[role].setReadOnly(False)
+        self._le[role].setStyleSheet(self._le_qss())
+        self._le[role].clear()
+        self._date[role].setText("—")
+        self._sign_btn[role].setText("Sign")
+        self._sign_btn[role].setStyleSheet(self._btn_qss(SUCCESS))
+
     def _sign(self, role: str) -> None:
-        self._date[role].setText(date.today().isoformat())
+        import getpass
+        from PySide6.QtWidgets import QInputDialog
+        from core.message import warn
+
+        # Already signed → revoke.
+        if self._date[role].text() not in ("", "—"):
+            self._set_unsigned(role)
+            return
+
+        default = self._le[role].text().strip()
+        if not default:
+            try:
+                default = getpass.getuser()
+            except Exception:
+                default = ""
+        name, ok = QInputDialog.getText(
+            self, "Sign-off",
+            f"Name of the person signing as {self._role_title[role]}:",
+            text=default)
+        if not ok:
+            return
+        name = name.strip()
+        if not name:
+            warn(self, "Sign-off", "A signer name is required.")
+            return
+
+        # Separation of duties — one person cannot sign two roles.
+        taken = self._signed_names(exclude_role=role)
+        if name.casefold() in taken:
+            other = self._role_title[taken[name.casefold()]]
+            warn(self, "Sign-off blocked",
+                 f"{name} has already signed as “{other}”. Separation of duties "
+                 f"requires a different person for each sign-off.")
+            return
+
+        self._set_signed(role, name, date.today().isoformat())
 
     def _paint_status(self, text: str) -> None:
         col = _STATUS_COL.get(text, MUTED)
