@@ -73,38 +73,46 @@ class _HealthTile(QFrame):
     it. The formula stays collapsed by default to keep the column compact.
     """
 
-    #: Scoped by objectName, NOT by type. A `QFrame{...}` selector also
-    #: matches every QLabel inside this tile, because QLabel inherits
-    #: QFrame — which draws a border around each label and produces the
-    #: "box in box" look. `#healthTile` matches this widget alone.
+    #: Scoped by objectName, NOT by type — a `QFrame{...}` selector would also
+    #: match every QLabel inside (QLabel subclasses QFrame). `#healthTile`
+    #: targets this widget alone.
     _OBJ = "healthTile"
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self.setObjectName(self._OBJ)
-        self._apply_border(BORDER)
+        self._divider = True
+        self._apply_style()
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
-        lay.setSpacing(3)
+        lay.setContentsMargins(14, 9, 14, 10)
+        lay.setSpacing(2)
 
+        # Status dot + label.
+        top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(6)
+        self._dot = QLabel("●")
+        self._dot.setStyleSheet(f"color: {MUTED}; font-size: 11px; border: none;")
         self._label_lbl = QLabel("")
         self._label_lbl.setStyleSheet(
-            f"color: {TEXT}; font-size: 16px; font-weight: 700; "
+            f"color: {TEXT3}; font-size: 13px; font-weight: 700; "
             f"letter-spacing: .5px; text-transform: uppercase; border: none;"
         )
         self._label_lbl.setWordWrap(True)
-        lay.addWidget(self._label_lbl)
+        top.addWidget(self._dot)
+        top.addWidget(self._label_lbl, 1)
+        lay.addLayout(top)
 
         self._value_lbl = QLabel("")
         self._value_lbl.setStyleSheet(
-            f"color: {TEXT}; font-size: 20px; font-weight: 800; "
+            f"color: {TEXT}; font-size: 21px; font-weight: 800; "
             f"font-family: 'Consolas', monospace; border: none;"
         )
         lay.addWidget(self._value_lbl)
 
         self._req_lbl = QLabel("")
         self._req_lbl.setStyleSheet(
-            f"color: {TEXT}; font-size: 16px; border: none;"
+            f"color: {MUTED}; font-size: 12px; border: none;"
         )
         self._req_lbl.setWordWrap(True)
         lay.addWidget(self._req_lbl)
@@ -113,9 +121,9 @@ class _HealthTile(QFrame):
         self._toggle = QPushButton("▸ SHOW FORMULA")
         self._toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self._toggle.setStyleSheet(
-            f"QPushButton {{ color: {ACCENT}; font-size: 16px; "
+            f"QPushButton {{ color: {ACCENT}; font-size: 13px; "
             f"font-weight: 700; border: none; background: transparent; "
-            f"text-align: left; padding: 2px 0; }} "
+            f"text-align: left; padding: 3px 0 0 0; }} "
             f"QPushButton:hover {{ color: {TEXT}; }}"
         )
         self._toggle.clicked.connect(self._toggle_formula)
@@ -127,19 +135,24 @@ class _HealthTile(QFrame):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         self._formula_lbl.setStyleSheet(
-            f"color: {TEXT}; font-size: 16px; "
+            f"color: {TEXT2}; font-size: 13px; "
             f"font-family: 'Consolas', monospace; "
-            f"background: rgba(0,0,0,.30); border-radius: 5px; "
-            f"padding: 7px 9px; border: none;"
+            f"background: {PANEL2}; border-radius: 5px; "
+            f"padding: 7px 9px; border: 1px solid {BORDER};"
         )
         self._formula_lbl.setVisible(False)
         lay.addWidget(self._formula_lbl)
 
-    def _apply_border(self, colour: str) -> None:
+    def _apply_style(self) -> None:
+        """Borderless tile; a hairline top divider separates it from the tile
+        above (the first tile in the group turns its divider off)."""
+        top = f"border-top: 1px solid {BORDER};" if self._divider else ""
         self.setStyleSheet(
-            f"#{self._OBJ} {{ background-color: rgba(0,0,0,.25); "
-            f"border-radius: 7px; border: 1px solid {colour}; }}"
-        )
+            f"#{self._OBJ} {{ background: transparent; border: none; {top} }}")
+
+    def set_divider(self, show: bool) -> None:
+        self._divider = show
+        self._apply_style()
 
     def _toggle_formula(self) -> None:
         shown = not self._formula_lbl.isVisible()
@@ -159,13 +172,12 @@ class _HealthTile(QFrame):
         self._req_lbl.setText(req)
 
         color = SUCCESS if ok else (DANGER if ok is False else TEXT)
+        dot = SUCCESS if ok else (DANGER if ok is False else MUTED)
         self._value_lbl.setStyleSheet(
-            f"color: {color}; font-size: 20px; font-weight: 800; "
+            f"color: {color}; font-size: 21px; font-weight: 800; "
             f"font-family: 'Consolas', monospace; border: none;"
         )
-        # Border tint follows status; neutral grey for informational tiles.
-        # The 44 alpha suffix keeps it subtle, matching the reference.
-        self._apply_border(f"{rgba(color, 0.4)}" if ok is not None else BORDER)
+        self._dot.setStyleSheet(f"color: {dot}; font-size: 11px; border: none;")
 
         has_formula = bool(formula)
         self._toggle.setVisible(has_formula)
@@ -221,7 +233,7 @@ class StatusPanel(QWidget):
         self._status_badge = QLabel("—")
         self._status_badge.setStyleSheet(
             f"QWidget {{" f"color: {TEXT3}; font-size: 16px; font-weight: 700; "
-            f"background: rgba(0,0,0,.3); border-radius: 10px; "
+            f"background: {PANEL2}; border-radius: 10px; "
             f"padding: 3px 10px; border: 1px solid {BORDER};" f"}}"
         )
         hl.addWidget(self._status_badge)
@@ -244,10 +256,16 @@ class StatusPanel(QWidget):
         body_layout.setContentsMargins(10, 8, 10, 10)
         body_layout.setSpacing(0)
 
-        grid_widget = QWidget()
+        # One container card holds all tiles; the tiles themselves are
+        # borderless and separated by hairline dividers (Option C).
+        grid_widget = QFrame()
+        grid_widget.setObjectName("healthCard")
+        grid_widget.setStyleSheet(
+            f"#healthCard {{ background-color: {PANEL}; "
+            f"border: 1px solid {BORDER}; border-radius: 8px; }}")
         self._grid = QGridLayout(grid_widget)
         self._grid.setContentsMargins(0, 0, 0, 0)
-        self._grid.setSpacing(6)
+        self._grid.setSpacing(0)
         for c in range(self._N_COLS):
             self._grid.setColumnStretch(c, 1)
 
@@ -478,17 +496,23 @@ class StatusPanel(QWidget):
             self._status_badge.setText(f"{n_fail} Critical")
             self._status_badge.setStyleSheet(
             f"QWidget {{" f"color: {DANGER}; font-size: 16px; font-weight: 700; "
-                f"background: rgba(0,0,0,.3); border-radius: 10px; "
+                f"background: {rgba(DANGER, 0.12)}; border-radius: 10px; "
                 f"padding: 3px 10px; border: 1px solid {DANGER};" f"}}"
         )
         else:
             self._status_badge.setText("Design OK")
             self._status_badge.setStyleSheet(
             f"QWidget {{" f"color: {SUCCESS}; font-size: 16px; font-weight: 700; "
-                f"background: rgba(0,0,0,.3); border-radius: 10px; "
+                f"background: {rgba(SUCCESS, 0.12)}; border-radius: 10px; "
                 f"padding: 3px 10px; border: 1px solid {SUCCESS};" f"}}"
         )
 
         self._ensure_tiles(len(checks))
-        for tile, (label, value, req, ok, formula) in zip(self._tiles, checks):
-            tile.set_check(label, value, req, ok, formula)
+        for i, tile in enumerate(self._tiles):
+            if i < len(checks):
+                label, value, req, ok, formula = checks[i]
+                tile.set_check(label, value, req, ok, formula)
+                tile.set_divider(i > 0)   # first tile has no top divider
+                tile.setVisible(True)
+            else:
+                tile.setVisible(False)
