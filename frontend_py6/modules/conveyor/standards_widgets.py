@@ -298,44 +298,58 @@ class StdCompTable(QFrame):
         outer.addWidget(hdr)
 
         self._grid = QGridLayout()
-        self._grid.setContentsMargins(12, 8, 12, 8)
+        self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setSpacing(0)
         self._grid.setColumnStretch(0, 2)
         for c in range(1, 4):
             self._grid.setColumnStretch(c, 1)
         outer.addLayout(self._grid)
 
-        # Column headers
+        # Column headers — a single header band, no per-cell borders.
         col_headers = ["Metric", "CEMA", "DIN", "Custom"]
         for c, h in enumerate(col_headers):
             lbl = QLabel(h.upper())
+            right = c > 0
+            lbl.setAlignment(
+                (Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft)
+                | Qt.AlignmentFlag.AlignVCenter)
             lbl.setStyleSheet(
-                f"color: {TEXT3}; font-size: 16px; font-weight: 700; "
-                f"letter-spacing: .5px; padding: 4px 8px;"
-            )
+                f"color: {TEXT3}; background-color: {PANEL2}; font-size: 15px; "
+                f"font-weight: 700; letter-spacing: .5px; padding: 6px 12px; "
+                f"border: none; border-bottom: 1px solid {BORDER};")
             self._grid.addWidget(lbl, 0, c)
 
-        # Value cells — built once, updated in place
+        # Value cells — zebra rows (alternating light / light-gray), no per-cell
+        # borders or rounding. Built once, text + colour updated in place.
         self._cells: list[list[QLabel]] = []
+        self._row_bg: list[str] = []
         for row_idx, (label, _extract, _ok) in enumerate(_ROW_DEFS, start=1):
+            bg = PANEL if (row_idx % 2 == 1) else PANEL2
+            self._row_bg.append(bg)
+
             label_lbl = QLabel(label)
+            label_lbl.setAlignment(
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             label_lbl.setStyleSheet(
-            f"QFrame {{" f"color: {TEXT3}; font-size: 16px; padding: 3px 8px; "
-                f"border-bottom: 1px solid rgba(28,48,72,.4);" f"}}"
-        )
+                f"color: {TEXT3}; background-color: {bg}; font-size: 15px; "
+                f"padding: 5px 12px; border: none;")
             self._grid.addWidget(label_lbl, row_idx, 0)
 
             row_cells = []
             for c in range(1, 4):
                 cell = QLabel("—")
-                cell.setStyleSheet(
-            f"QFrame {{" f"color: {TEXT}; font-size: 16px; font-weight: 700; "
-                    f"font-family: 'Consolas', monospace; padding: 3px 8px; "
-                    f"border-bottom: 1px solid rgba(28,48,72,.4);" f"}}"
-        )
+                cell.setAlignment(
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                cell.setStyleSheet(self._cell_qss(bg, TEXT))
                 self._grid.addWidget(cell, row_idx, c)
                 row_cells.append(cell)
             self._cells.append(row_cells)
+
+    @staticmethod
+    def _cell_qss(bg: str, color: str) -> str:
+        return (f"color: {color}; background-color: {bg}; font-size: 15px; "
+                f"font-weight: 700; font-family: 'Consolas', monospace; "
+                f"padding: 5px 12px; border: none;")
 
     def set_data(self, multi: dict, active_std: str) -> None:
         if not multi:
@@ -362,8 +376,4 @@ class StdCompTable(QFrame):
                     color = ACCENT
                 else:
                     color = TEXT
-                cell.setStyleSheet(
-            f"QFrame {{" f"color: {color}; font-size: 16px; font-weight: 700; "
-                    f"font-family: 'Consolas', monospace; padding: 3px 8px; "
-                    f"border-bottom: 1px solid rgba(28,48,72,.4);" f"}}"
-        )
+                cell.setStyleSheet(self._cell_qss(self._row_bg[row_idx], color))
