@@ -266,6 +266,12 @@ class TopNav(QFrame):
     """76 px page-level bar — app dropdown + tab pills + KPI chips."""
 
     tab_changed = Signal(str)
+    new_project_requested = Signal()
+    open_design_requested = Signal()
+    save_design_requested = Signal()
+    save_design_as_requested = Signal()
+    about_requested = Signal()
+    shortcuts_requested = Signal()
 
     _MENU_QSS = f"""
         QMenu {{
@@ -314,15 +320,27 @@ class TopNav(QFrame):
         app_menu.addSeparator()
         app_menu.addAction(
             _action("New Project…", self, shortcut="Ctrl+N",
-                    slot=lambda: self._stub("New Project"))
+                    slot=self.new_project_requested.emit)
         )
         app_menu.addAction(
             _action("Open Design…", self, shortcut="Ctrl+O",
-                    slot=lambda: self._stub("Open Design"))
+                    slot=self.open_design_requested.emit)
         )
         app_menu.addAction(
             _action("Save Design", self, shortcut="Ctrl+S",
-                    slot=lambda: self._stub("Save Design"))
+                    slot=self.save_design_requested.emit)
+        )
+        app_menu.addAction(
+            _action("Save Design As…", self, shortcut="Ctrl+Shift+S",
+                    slot=self.save_design_as_requested.emit)
+        )
+        app_menu.addSeparator()
+        app_menu.addAction(
+            _action("Keyboard Shortcuts", self, shortcut="F1",
+                    slot=self.shortcuts_requested.emit)
+        )
+        app_menu.addAction(
+            _action("About VECTRIX™", self, slot=self.about_requested.emit)
         )
         app_menu.addSeparator()
         app_menu.addAction(
@@ -445,7 +463,3 @@ class TopNav(QFrame):
         else:
             win.showMaximized()
             self._act_maximize.setText("Restore")
-
-    @staticmethod
-    def _stub(name: str) -> None:
-        print(f"[{name}] not yet wired.")

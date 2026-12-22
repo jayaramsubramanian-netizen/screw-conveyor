@@ -46,13 +46,19 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QStackedWidget,
 )
 from PySide6.QtCore import QThread, QObject, Signal
+from PySide6.QtGui import QShortcut, QKeySequence
 
 from core.theme import BG
 from core.api_client import health_check
+from core.app_meta import APP_NAME, PROJECT_EXT
 from modules.base import ModuleWorkspace
 
 from .chrome import AppTitleBar, PageMenuBar, TopNav
 from .registry import MODULES, DEFAULT_MODULE, by_id
+from .project_io import (
+    ProjectMeta, save_project_file, load_project_file, ProjectError,
+)
+from .dialogs import ProjectInfoDialog, AboutDialog, ShortcutsDialog
 
 
 class _HealthWorker(QObject):
@@ -73,9 +79,14 @@ class ShellWindow(QMainWindow):
         self._active: Optional[ModuleWorkspace] = None
         self._active_id: Optional[str] = None
 
+        # Current design-project document (local *.vxproj file).
+        self._project_path: Optional[str] = None
+        self._project_meta: ProjectMeta = ProjectMeta()
+
         self._build_chrome()
         self._build_workspaces()
         self._assemble()
+        self._wire_shortcuts()
         self._show_module(DEFAULT_MODULE)
         self._check_backend()
 
@@ -90,6 +101,12 @@ class ShellWindow(QMainWindow):
         self.title_bar.theme_toggle_requested.connect(self._on_theme_toggle)
         self.menu_bar_w.page_changed.connect(self._show_module)
         self.top_nav.tab_changed.connect(self._on_tab_changed)
+        self.top_nav.new_project_requested.connect(self._on_new_project)
+        self.top_nav.open_design_requested.connect(self._on_open_design)
+        self.top_nav.save_design_requested.connect(self._on_save_design)
+        self.top_nav.save_design_as_requested.connect(self._on_save_design_as)
+        self.top_nav.about_requested.connect(self._on_about)
+        self.top_nav.shortcuts_requested.connect(self._on_shortcuts)
 
     # ── workspaces ────────────────────────────────────────────────────────
 
@@ -145,9 +162,16 @@ class ShellWindow(QMainWindow):
         # Chrome reflects the incoming module, not the outgoing one.
         self.top_nav.clear_kpis()
         self.top_nav.set_tabs(w.tabs())
-        self.setWindowTitle(f"VECTRIX™ — {w.meta.label}")
+        self._update_title()
 
         w.on_activate()
+
+    def _update_title(self) -> None:
+        """Window title = product — module — project name (when named)."""
+        label = self._active.meta.label if self._active is not None else ""
+        name = self._project_meta.name.strip()
+        proj = name if name else "Untitled"
+        self.setWindowTitle(f"{APP_NAME} — {label} — {proj}")
 
     def _on_tab_changed(self, tab_id: str) -> None:
         if self._active is not None:
@@ -173,6 +197,140 @@ class ShellWindow(QMainWindow):
             return
         target.receive_payload(payload)
         self._show_module(target_id)
+
+    # ── keyboard shortcuts ────────────────────────────────────────────────
+
+    def _wire_shortcuts(self) -> None:
+        """Global shortcuts. Menu actions already own Ctrl+N/O/S/Q and F1 via
+        their QActions; these add module-switch keys and the PDF export, and
+        are documented 1:1 in ShortcutsDialog.SHORTCUTS."""
+        def sc(seq: str, slot) -> None:
+            s = QShortcut(QKeySequence(seq), self)
+            s.activated.connect(slot)
+
+        sc("Ctrl+P", self._on_pdf_requested)
+        # Alt+1..5 jump to a module by group, matching the old React app.
+        sc("Alt+1", lambda: self._show_module("calc"))
+        sc("Alt+2", lambda: self._show_module("family"))
+        sc("Alt+3", lambda: self._show_module(self._first_in_group("process")))
+        sc("Alt+4", lambda: self._show_module("db"))
+        sc("Alt+5", lambda: self._show_module("help"))
+
+    def _first_in_group(self, group: str) -> str:
+        """page_id of the first registered module in a chrome group."""
+        for cls in MODULES:
+            if getattr(cls.meta, "group", "") == group:
+                return cls.page_id
+        return self._active_id or DEFAULT_MODULE
+
+    # ── project document (save / open / new) ──────────────────────────────
+
+    def _on_new_project(self) -> None:
+        from PySide6.QtWidgets import QMessageBox
+        resp = QMessageBox.question(
+            self, "New Project",
+            "Start a new project?\n\nThis clears the current project details "
+            "and resets the active module's inputs to defaults.",
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if resp != QMessageBox.StandardButton.Ok:
+            return
+        self._project_path = None
+        self._project_meta = ProjectMeta()
+        reset = getattr(self._active, "reset_inputs", None)
+        if callable(reset):
+            reset()
+        self._update_title()
+
+    def _on_open_design(self) -> None:
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open Design", "",
+            f"VECTRIX project (*{PROJECT_EXT});;All files (*)")
+        if not path:
+            return
+        try:
+            doc = load_project_file(path)
+        except ProjectError as exc:
+            QMessageBox.critical(self, "Open Design", str(exc))
+            return
+
+        # Switch to the saved module if it isn't the active one.
+        if doc.module and doc.module in self._workspaces and doc.module != self._active_id:
+            self._show_module(doc.module)
+        target = self._active
+        if target is None:
+            return
+        try:
+            target.receive_payload(doc.inputs)
+        except Exception as exc:  # pragma: no cover - surfaced to the user
+            QMessageBox.critical(
+                self, "Open Design",
+                f"The project opened but its inputs could not be applied:\n{exc}")
+            return
+        self._project_path = path
+        self._project_meta = doc.meta
+        self._update_title()
+
+    def _on_save_design(self) -> None:
+        """Save to the current file, or fall back to Save As when there is
+        none yet (first save also captures the project details)."""
+        if not self._project_path:
+            self._on_save_design_as()
+            return
+        self._write_project(self._project_path)
+
+    def _on_save_design_as(self) -> None:
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        if self._active is None:
+            return
+
+        # Capture / confirm the project details first.
+        dlg = ProjectInfoDialog(self._project_meta, self)
+        if dlg.exec() != dlg.DialogCode.Accepted:
+            return
+        self._project_meta = dlg.get_meta()
+
+        # Sensible default filename from job number, then project name, then module.
+        stem = (self._project_meta.job_no or self._project_meta.name
+                or self._active.meta.label or "design")
+        stem = "".join(c if (c.isalnum() or c in " _-") else "_" for c in stem).strip()
+        default_name = f"{stem or 'design'}{PROJECT_EXT}"
+        start = self._project_path or default_name
+
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Design As", start,
+            f"VECTRIX project (*{PROJECT_EXT})")
+        if not path:
+            return
+        if not path.lower().endswith(PROJECT_EXT):
+            path += PROJECT_EXT
+        if self._write_project(path):
+            self._project_path = path
+            self._update_title()
+
+    def _write_project(self, path: str) -> bool:
+        from PySide6.QtWidgets import QMessageBox
+        if self._active is None:
+            return False
+        try:
+            inputs = self._active.export_payload()
+            save_project_file(
+                path, module=self._active_id or "",
+                module_label=self._active.meta.label,
+                inputs=inputs, meta=self._project_meta)
+        except Exception as exc:  # pragma: no cover - surfaced to the user
+            QMessageBox.critical(self, "Save Design",
+                                 f"Could not save the project:\n{exc}")
+            return False
+        return True
+
+    def _on_about(self) -> None:
+        AboutDialog(self).exec()
+
+    def _on_shortcuts(self) -> None:
+        ShortcutsDialog(self).exec()
 
     # ── backend health ────────────────────────────────────────────────────
 
