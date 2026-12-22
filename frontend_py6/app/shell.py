@@ -392,12 +392,29 @@ class ShellWindow(QMainWindow):
         # Relaunch this process so every widget rebuilds against the new palette.
         try:
             QApplication.quit()
-            os.execv(sys.executable, [sys.executable] + sys.argv)
+            os.execv(sys.executable, self._relaunch_command())
         except Exception:
             # Fallback: ask the user to restart manually.
             QMessageBox.information(
                 self, "Switch theme",
                 f"Please restart the app to apply the {new_mode} theme.")
+
+    @staticmethod
+    def _relaunch_command() -> list[str]:
+        """Rebuild the command that started this app, preserving how it was
+        launched. A plain [exe] + sys.argv relaunch breaks a `python -m app.main`
+        start: argv[0] is then main.py's path, so the child runs it as a loose
+        script and `import app` fails. Detect the launch style instead."""
+        import sys
+        if getattr(sys, "frozen", False):
+            # PyInstaller/py2exe bundle — argv[0] is the app exe itself.
+            return [sys.executable] + sys.argv[1:]
+        spec = getattr(sys.modules.get("__main__"), "__spec__", None)
+        if spec is not None and spec.name:
+            # Launched via `python -m <pkg.mod>` — re-run the same module.
+            return [sys.executable, "-m", spec.name] + sys.argv[1:]
+        # Launched as a script: `python path/to/main.py`.
+        return [sys.executable] + sys.argv
 
     def _on_pdf_requested(self) -> None:
         """Generate the PDF design report for the active module and open it.

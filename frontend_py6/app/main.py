@@ -16,7 +16,15 @@ Run from the frontend_py6 directory:   python -m app.main
 
 from __future__ import annotations
 
+import os
 import sys
+
+# Allow `python app/main.py` (script style) as well as `python -m app.main`:
+# in script style __package__ is empty and `import app...` would fail, so put
+# the frontend_py6 root (this file's grandparent) on sys.path first.
+if __package__ in (None, ""):
+    sys.path.insert(
+        0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFont
