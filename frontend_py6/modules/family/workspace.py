@@ -53,7 +53,7 @@ from PySide6.QtGui import QColor
 from core import icons
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT2, TEXT3, MUTED,
-    PRIMARY, SUCCESS, WARNING, DANGER, TEAL, PURPLE, PROCESS_ACCENT,
+    PRIMARY, ACCENT, SUCCESS, WARNING, DANGER, TEAL, PURPLE, PROCESS_ACCENT,
 )
 from core.api_client import fetch_family, fetch_materials
 from modules.base import ModuleWorkspace, ModuleMeta, TabSpec

@@ -458,6 +458,11 @@ class ConveyorWorkspace(ModuleWorkspace):
         self._sidebar.set_payload(payload)
         self.run_calculation(self._sidebar.get_payload())
 
+    def reset_inputs(self) -> None:
+        """Reset the sidebar to the default payload (used by New Project)."""
+        self._sidebar.set_payload(dict(DEFAULT_PAYLOAD))
+        self.run_calculation(self._sidebar.get_payload())
+
     # ── accessors used by the shell ───────────────────────────────────────
 
     def current_payload(self) -> dict:
