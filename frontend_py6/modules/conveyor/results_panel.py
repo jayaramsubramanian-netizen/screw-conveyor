@@ -428,8 +428,28 @@ class CapacityCard(_Card):
             w.deleteLater()
         self._rows.clear()
 
+        # Capacity by section — name the governing section when multi-pitch
+        # makes the inlet/outlet differ from the body.
+        Qtb = cap.get("Qt_body")
+        Qtg = cap.get("Qt_governing")
+        gov_name = ""
+        if Qtg is not None:
+            sections = [(cap.get("Qt_body"), "body"),
+                        (cap.get("Qt_inlet"), "inlet"),
+                        (cap.get("Qt_outlet"), "outlet")]
+            cand = [(v, k) for v, k in sections if isinstance(v, (int, float))]
+            if cand and (max(v for v, _ in cand) - min(v for v, _ in cand)) > 1e-6:
+                gov_name = min(cand, key=lambda t: t[0])[1]
+
         rows = [
             ("Required",     f"{req:.1f} t/h",                     TEXT3),
+        ]
+        if Qtb is not None:
+            rows.append(("Body capacity", f"{_f(Qtb,1)} t/h", TEXT))
+        if Qtg is not None:
+            gtxt = f"{_f(Qtg,1)} t/h" + (f"  ({gov_name})" if gov_name else "")
+            rows.append(("Governing (bottleneck)", gtxt, ACCENT if not ok else TEXT))
+        rows += [
             ("Volumetric",   f"{_f(cap.get('Qv'),1)} m³/h",        TEXT),
             ("Fill fraction",f"{_f(cap.get('fill_actual',0)*100,1)} %", TEXT),
             ("η_L load eff.",f"{_f(cap.get('eta_L',0)*100,1)} %",  TEXT),
