@@ -68,6 +68,7 @@ from .stub_shaft_panel import StubShaftPanel
 from .drive_panel import DrivePanel
 from .bom_panel import BomPanel
 from .sensitivity_panel import SensitivityPanel
+from .review_panel import ReviewPanel
 from .detail_panels import (
     ChecksPanel, WearPanel, StructuralPanel, MaterialsPanel,
 )
@@ -161,6 +162,7 @@ class ConveyorWorkspace(ModuleWorkspace):
         self._bom_panel: Optional[BomPanel] = None
         self._sensitivity_panel: Optional[SensitivityPanel] = None
         self._sensitivity_loaded_for: Optional[str] = None
+        self._review_panel: Optional[ReviewPanel] = None
 
         for t in CALC_TABS:
             if t["id"] == "design":
@@ -206,6 +208,14 @@ class ConveyorWorkspace(ModuleWorkspace):
                 bom = BomPanel()
                 self._bom_panel = bom
                 self._tab_stack.addWidget(bom)
+            elif t["id"] == "review":
+                review = ReviewPanel()
+                self._review_panel = review
+                review.internal_report_requested.connect(
+                    lambda: self._generate_report("internal"))
+                review.external_report_requested.connect(
+                    lambda: self._generate_report("external"))
+                self._tab_stack.addWidget(review)
             elif t["id"] == "materials":
                 materials = MaterialsPanel()
                 self._materials_panel = materials
@@ -311,6 +321,8 @@ class ConveyorWorkspace(ModuleWorkspace):
             self._drive_panel.set_data(results, payload)
         if self._bom_panel is not None:
             self._bom_panel.set_data(results, payload)
+        if self._review_panel is not None:
+            self._review_panel.set_data(results, payload)
 
         # Detail tabs read the same design result. Stash D so the structural
         # panel can compute the .tsx's recommended-bearing string, which is a
@@ -460,3 +472,63 @@ class ConveyorWorkspace(ModuleWorkspace):
             return None
         return {"payload": self._sidebar.get_payload(),
                 "results": self._last_results}
+
+    def _generate_report(self, scope: str) -> None:
+        """Build the internal or external PDF report for the current design.
+
+        Internal pulls in the sensitivity sweeps and the design-review record;
+        external is the IP-safe deliverable (spec + compliance only).
+        """
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        if not self._last_results:
+            QMessageBox.information(
+                self, "Report", "Run a calculation first — there's no design to report yet.")
+            return
+        payload = self._sidebar.get_payload()
+        results = self._last_results
+        review = (self._review_panel.get_review()
+                  if (scope == "internal" and self._review_panel is not None) else None)
+        sensitivity = None
+        if scope == "internal":
+            resp = fetch_sensitivity(payload)
+            if not resp.get("error"):
+                sensitivity = resp
+
+        # Default filename: model number + scope.
+        default_name = f"ScrewConveyor_{scope}.pdf"
+        try:
+            from .model_number import generate_model_number
+            mn = generate_model_number(results).full_string
+            if mn:
+                default_name = f"{mn.replace('/', '-').replace(' ', '_')}_{scope}.pdf"
+        except Exception:
+            pass
+        path, _ = QFileDialog.getSaveFileName(
+            self, f"Save {scope.capitalize()} Report", default_name, "PDF files (*.pdf)")
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        try:
+            from .report import build_report
+            build_report(payload, results, path, scope=scope,
+                         review=review, sensitivity=sensitivity)
+        except Exception as exc:  # pragma: no cover
+            QMessageBox.critical(self, "Report", f"Could not generate the report:\n{exc}")
+            return
+        self._open_report(path)
+
+    @staticmethod
+    def _open_report(path: str) -> None:
+        import os
+        import subprocess
+        import sys
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(path)  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", path])
+            else:
+                subprocess.Popen(["xdg-open", path])
+        except Exception:
+            pass

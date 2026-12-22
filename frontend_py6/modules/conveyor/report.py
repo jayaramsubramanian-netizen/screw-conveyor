@@ -34,6 +34,8 @@ try:
 except Exception:  # pragma: no cover
     build_bom = None  # type: ignore
 
+from .design_checks import compliance_rows
+
 try:
     from .model_number import generate_model_number
 except Exception:  # pragma: no cover - model number is a nicety, not required
@@ -214,16 +216,168 @@ def _bom_table(results: dict, payload: dict, st: dict) -> Optional[Table]:
     return t
 
 
-def build_report(payload: dict, results: dict, path: str) -> str:
-    """Render the design report PDF to `path`; return `path`."""
+def _compliance_table(results: dict, payload: dict, st: dict, scope: str) -> Table:
+    """External: Requirement | Delivered | Met. Internal: + the limit column."""
+    rows = compliance_rows(results, payload)
+    style = [
+        ("GRID", (0, 0), (-1, -1), 0.4, _GRID),
+        ("BACKGROUND", (0, 0), (-1, 0), _INK),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+    ]
+    if scope == "external":
+        data = [[Paragraph(h, st["cellh"]) for h in ("Requirement", "Delivered", "Status")]]
+        for label, value, _req, ok in rows:
+            met = "Met" if ok else ("Not met" if ok is False else "—")
+            col = _OK if ok else (_FAIL if ok is False else _MUTED)
+            data.append([Paragraph(label, st["cell"]), Paragraph(value, st["cell"]),
+                         Paragraph(f'<font color="#{col.hexval()[2:]}"><b>{met}</b></font>', st["cell"])])
+        t = Table(data, colWidths=[64 * mm, 50 * mm, 28 * mm])
+    else:
+        data = [[Paragraph(h, st["cellh"]) for h in ("Check", "Value", "Requirement", "Status")]]
+        for label, value, req, ok in rows:
+            txt, col = _flag(ok)
+            data.append([Paragraph(label, st["cell"]), Paragraph(value, st["cell"]),
+                         Paragraph(req, st["cell"]),
+                         Paragraph(f'<font color="#{col.hexval()[2:]}"><b>{txt}</b></font>', st["cell"])])
+        t = Table(data, colWidths=[42 * mm, 34 * mm, 44 * mm, 22 * mm])
+    t.setStyle(TableStyle(style))
+    return t
+
+
+def _simplified_bom(results: dict, payload: dict, st: dict) -> Optional[Table]:
+    """Component | Qty | Material — no masses, cost or fab/bought-out split."""
+    if build_bom is None:
+        return None
+    try:
+        bom = build_bom(results, payload)
+    except Exception:
+        return None
+    if not bom.items:
+        return None
+    data = [[Paragraph(h, st["cellh"]) for h in ("Component", "Qty", "Material")]]
+    for it in bom.items:
+        data.append([Paragraph(it.component, st["cell"]),
+                     Paragraph(f"{it.qty:g} {it.unit}", st["cell"]),
+                     Paragraph(it.material, st["cell"])])
+    t = Table(data, colWidths=[78 * mm, 26 * mm, 46 * mm])
+    t.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.4, _GRID),
+        ("BACKGROUND", (0, 0), (-1, 0), _INK),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]))
+    return t
+
+
+def _review_block(story, st, review: dict) -> None:
+    """Design-review sign-off block for the internal report."""
+    story.append(Paragraph("Design Review &amp; Sign-off", st["h2"]))
+    status = review.get("status", "Draft")
+    scol = {"Approved": _OK, "Released": colors.HexColor("#1766d6"),
+            "In Review": colors.HexColor("#9a6700")}.get(status, _MUTED)
+    story.append(Paragraph(
+        f'Status: <font color="#{scol.hexval()[2:]}"><b>{status}</b></font>'
+        f'  ·  Revision {review.get("rev", "0")}', st["body"]))
+    rows = []
+    for role, title in (("designer", "Designed by"), ("checker", "Checked by"),
+                        ("approver", "Approved by")):
+        d = review.get(role, {}) or {}
+        who = d.get("name") or "—"
+        when = d.get("date") or "—"
+        rows.append((title, f"{who}    ({when})"))
+    story.append(_kv_table(rows, st))
+    notes = (review.get("notes") or "").strip()
+    if notes:
+        story.append(Spacer(1, 3))
+        story.append(Paragraph(f"<b>Review notes:</b> {notes}", st["body"]))
+    acks = review.get("acks") or {}
+    checked = [k for k, v in acks.items() if v]
+    if checked:
+        story.append(Spacer(1, 2))
+        story.append(Paragraph(
+            "Acknowledged: " + ", ".join(checked), st["sub"]))
+
+
+def _sensitivity_section(story, st, sensitivity: dict) -> None:
+    story.append(Paragraph("Design Sensitivity", st["h2"]))
+    story.append(Paragraph(
+        "Margin response as each variable moves off its design point "
+        "(installed motor held fixed).", st["body"]))
+    story.append(Spacer(1, 3))
+    rows = []
+    for key in ("surge", "voltage", "flood", "speed"):
+        s = sensitivity.get(key)
+        if not s or s.get("unavailable"):
+            continue
+        rows.append((s.get("label", key), s.get("note", "—")))
+    if rows:
+        story.append(_kv_table(rows, st, col0=42 * mm, col1=108 * mm))
+
+
+def _assumptions_register(story, st, results: dict, payload: dict) -> None:
+    fl = results.get("flooding", {}) or {}
+    lay = results.get("layout", {}) or {}
+    story.append(Paragraph("Assumptions Register", st["h2"]))
+    items = [
+        f"Capacity per CEMA 7th: Qt = (π/4)·D<super>2</super>·P·N·φ·ρ·60, with "
+        f"pitch-efficiency derate past full pitch.",
+        f"Trough loading (fill) capped at the material's CEMA class; operating "
+        f"fill is feed-rate driven.",
+        f"Flooding is an instantaneous transient (churn coefficient K = "
+        f"{_f(fl.get('K_churn'), 2)}, effective radius 0.40·D), ridden out on motor "
+        f"overload ({_f((fl.get('overload_factor') or 2) * 100, 0)}%), not the continuous rating.",
+        f"Shaft deflection limited to the radial clearance "
+        f"({_f(payload.get('radial_clear_mm', 6), 0)} mm) and span/300; auto-sizing "
+        f"grows the shaft (bar→pipe) to meet it.",
+        f"Outlet openings taken as one pitch; clear distance between outlets ≥ 1.5·pitch "
+        f"(min {_f(lay.get('min_gap_m'), 2)} m).",
+        f"Trough support span is the lesser of a deflection-limited span (δ ≤ span/360, "
+        f"plate as a conservative flat beam) and 3 m section length.",
+        f"Bearing life per ISO 281 (L10); flange/bolting per EN 1092-1 / ISO 898-1.",
+    ]
+    for it in items:
+        story.append(Paragraph(f"• {it}", st["body"]))
+
+
+def _calc_references(story, st) -> None:
+    story.append(Paragraph("Calculation References", st["h2"]))
+    refs = [
+        ("Capacity", "CEMA 7th Ed. — Qt = (π/4)D<super>2</super>·P·N·φ·ρ·60 × pitch-eff"),
+        ("Material power", "Pm = Qd·L·λ·Ks / 367 (λ, Ks material factors)"),
+        ("Shaft torsion", "τ = T / Wt ; annular Wt for pipe shafts"),
+        ("Deflection", "δ = 5·w·L<super>4</super> / (384·E·I)"),
+        ("Critical speed", "Nc from I, A, span and support condition"),
+        ("Bearing life", "L10 = (C/P)<super>p</super> · 10<super>6</super>/(60N), p = 10/3 (roller)"),
+        ("Flooding torque", "T = K·W·R_eff ; P = T·ω / 0.9"),
+        ("Flange / bolting", "EN 1092-1 flange, ISO 898-1 gr 8.8 bolts"),
+    ]
+    story.append(_kv_table([(a, b) for a, b in refs], st, col0=42 * mm, col1=108 * mm))
+
+
+def build_report(payload: dict, results: dict, path: str,
+                 scope: str = "internal", review: Optional[dict] = None,
+                 sensitivity: Optional[dict] = None) -> str:
+    """Render the design report PDF to `path`; return `path`.
+
+    scope="internal" → full design record (calcs, margins, sensitivity,
+    assumptions, review sign-off). scope="external" → IP-safe customer submittal
+    (finished spec + compliance only, no methods/margins/assumptions).
+    """
     payload = payload or {}
     results = results or {}
+    external = (scope == "external")
     st = _styles()
 
     cap = results.get("cap", {}) or {}
     pwr = results.get("pwr", {}) or {}
     tor = results.get("tor", {}) or {}
     brg = results.get("brg_r", {}) or {}
+    gbx = results.get("gbx_r", {}) or {}
     eff = results.get("eff", {}) or {}
     fl  = results.get("flooding", {}) or {}
     warns = results.get("warns", {}) or {}
@@ -235,27 +389,32 @@ def build_report(payload: dict, results: dict, path: str) -> str:
         except Exception:
             model = ""
 
+
     doc = SimpleDocTemplate(
         path, pagesize=A4,
         leftMargin=18 * mm, rightMargin=18 * mm,
         topMargin=16 * mm, bottomMargin=16 * mm,
-        title="Screw Conveyor Design Report",
+        title=("Screw Conveyor Design Submittal" if external
+               else "Screw Conveyor Design Record"),
     )
     story: list = []
 
-    # ── Header ─────────────────────────────────────────────────────────────
-    story.append(Paragraph("VECTOMEC™ Screw Conveyor — Design Report", st["title"]))
+    # ── Header ───────────────────────────────────────────────────────────────
+    kind = "Design Submittal" if external else "Design Record"
+    story.append(Paragraph(f"VECTOMEC™ Screw Conveyor — {kind}", st["title"]))
     ts = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M %Z")
-    sub = f"Jayveecons Group · AkshayVipra El-Mec"
+    sub = "Jayveecons Group · AkshayVipra El-Mec"
     if model:
         sub += f" · Model {model}"
-    sub += f" · Generated {ts}"
+    sub += f" · {ts}"
+    if not external:
+        sub += "  ·  CONFIDENTIAL — INTERNAL"
     story.append(Paragraph(sub, st["sub"]))
     story.append(Spacer(1, 2))
     story.append(HRFlowable(width="100%", thickness=1.2, color=_ACCENT))
     story.append(Spacer(1, 4))
 
-    # ── Headline ───────────────────────────────────────────────────────────
+    # ── Headline ─────────────────────────────────────────────────────────────
     meets = cap.get("ok")
     verdict_txt, verdict_col = _flag(meets)
     story.append(Paragraph(
@@ -264,179 +423,184 @@ def build_report(payload: dict, results: dict, path: str) -> str:
         f'<font color="#{verdict_col.hexval()[2:]}"><b>{verdict_txt}</b></font>',
         st["body"]))
 
-    # ── Design inputs ───────────────────────────────────────────────────────
-    story.append(Paragraph("Design Inputs", st["h2"]))
-    story.append(_kv_table([
-        ("Material", str(payload.get("mat", "—"))),
-        ("Capacity required", f"{_i(payload.get('cap'))} t/h"),
-        ("Screw diameter D", f"{_f((payload.get('D') or 0) * 1000, 0)} mm"),
-        ("Pitch P", f"{_f((payload.get('P') or payload.get('D') or 0) * 1000, 0)} mm"),
-        ("Length L", f"{_f(payload.get('L'), 2)} m"),
-        ("Speed N", f"{_i(payload.get('N'))} rpm"),
-        ("Inclination", f"{_f(payload.get('ang'), 0)}°"),
-        ("Shaft", f"{payload.get('shaft_mode','auto')} / {payload.get('shtype','bar')}"),
-    ], st))
+    # ── Design review (internal, near top) ────────────────────────────────────
+    if not external and review:
+        _review_block(story, st, review)
 
-    # ── Geometry & dimensions ────────────────────────────────────────────────
-    tor = results.get("tor", {}) or {}
-    story.append(Paragraph("Geometry & Dimensions", st["h2"]))
+    # ── Compliance (both) ─────────────────────────────────────────────────────
+    story.append(Paragraph("Compliance" if external else "Compliance / Design Checks",
+                           st["h2"]))
+    story.append(_compliance_table(results, payload, st, scope))
+
+    # ── Geometry & dimensions (both) ──────────────────────────────────────────
     shaft_desc = (f"Ø{_f(tor.get('eff_od_mm'), 0)} × "
                   f"{_f(((tor.get('eff_od_mm') or 0) - (tor.get('eff_id_mm') or 0)) / 2, 0)} mm wall pipe"
                   if tor.get("pipe")
                   else f"Ø{_f(tor.get('eff_od_mm'), 0)} mm solid bar")
+    story.append(Paragraph("Geometry &amp; Dimensions", st["h2"]))
     story.append(_kv_table([
         ("Screw outside diameter", f"{_f((payload.get('D') or 0) * 1000, 0)} mm"),
         ("Pitch", f"{_f((payload.get('P') or payload.get('D') or 0) * 1000, 0)} mm"),
         ("Overall length", f"{_f(payload.get('L'), 2)} m"),
+        ("Speed", f"{_i(payload.get('N'))} rpm"),
         ("Screw shaft", shaft_desc),
-        ("Radial clearance (screw↔trough)", f"{_f(payload.get('radial_clear_mm', 6), 0)} mm"),
-        ("Hanger bearings", f"{_i((results.get('hgr', {}) or {}).get('count'))}"
-                            f" (span {_f((results.get('hgr', {}) or {}).get('span'), 2)} m)"),
+        ("Radial clearance", f"{_f(payload.get('radial_clear_mm', 6), 0)} mm"),
         ("Inclination", f"{_f(payload.get('ang'), 0)}°"),
     ], st))
 
-    # ── Capacity & power ─────────────────────────────────────────────────────
-    story.append(Paragraph("Capacity, Power & Drive", st["h2"]))
+    # ── Materials of construction (both) ──────────────────────────────────────
+    wear = results.get("wear", {}) or {}
+    story.append(Paragraph("Materials of Construction", st["h2"]))
+    story.append(_kv_table([
+        ("Screw flights", "IS 2062 Gr.B"),
+        ("Screw shaft", "EN8"),
+        ("Hardfacing", f"400–450 BHN overlay, D/10 band, {_f(wear.get('thick_mm'), 0)} mm"),
+        ("Trough & covers", "IS 2062"),
+    ], st))
+
+    # ── Equipment schedule (both) ─────────────────────────────────────────────
+    story.append(Paragraph("Equipment Schedule", st["h2"]))
+    story.append(_kv_table([
+        ("Motor", f"{_f(pwr.get('motor'), 1)} kW TEFC geared"),
+        ("Gear reducer", str(gbx.get("model", "—"))),
+        ("Bearings", str(brg.get("name", "—"))),
+        ("Delivered capacity", f"{_f(cap.get('Qt'), 1)} t/h at {_i(payload.get('N'))} rpm"),
+    ], st))
+
+    # ── Trough layout & features (both) ───────────────────────────────────────
+    lay = results.get("layout", {}) or {}
+    seal = results.get("sealing", {}) or {}
+    tsup = results.get("trough_support", {}) or {}
+    rev = results.get("reverse_flights", {}) or {}
+    story.append(Paragraph("Trough Layout &amp; Features", st["h2"]))
+    story.append(_kv_table([
+        ("Discharge outlets", f"{_i(lay.get('n_outlets'))}"),
+        ("Inspection doors", f"{_i(lay.get('n_doors'))} at {_f(lay.get('door_spacing_m'), 2)} m"),
+        ("Trough supports", f"{_i(tsup.get('n_supports'))} at {_f(tsup.get('support_span_m'), 2)} m"),
+        ("Sealing", f"{seal.get('class_label', '—')} — {seal.get('gasket', '—')}; "
+                    f"shaft seal {seal.get('shaft_seal', '—')}"),
+        ("Reverse flights", "Both ends" if rev.get("enabled") else "None"),
+    ], st))
+
+    if external:
+        # ── Simplified parts list ─────────────────────────────────────────────
+        bt = _simplified_bom(results, payload, st)
+        if bt is not None:
+            story.append(Paragraph("Parts List", st["h2"]))
+            story.append(bt)
+        # ── Standards ─────────────────────────────────────────────────────────
+        story.append(Paragraph("Design Standards", st["h2"]))
+        story.append(Paragraph(
+            "Designed to CEMA 7th Ed. (capacity &amp; power), IS 2062 (plate), "
+            "EN 1092-1 (flanges), ISO 281 (bearing life) and ISO 898-1 (bolting).",
+            st["body"]))
+        story.append(Spacer(1, 8))
+        story.append(HRFlowable(width="100%", thickness=0.6, color=_GRID))
+        story.append(Paragraph(
+            "VECTOMEC™ customer submittal. Specification figures for the stated "
+            "duty; subject to the terms of supply.", st["sub"]))
+        doc.build(story)
+        return path
+
+    # ═══════════════ INTERNAL-ONLY DETAIL ═══════════════
+    story.append(Paragraph("Capacity, Power &amp; Drive", st["h2"]))
     story.append(_kv_table([
         ("Delivered capacity", f"{_f(cap.get('Qt'), 1)} t/h"),
         ("Operating fill", f"{_f((cap.get('fill_actual') or 0) * 100, 1)} %"),
+        ("Empty-running Pe", f"{_f(pwr.get('Pe'), 3)} kW"),
+        ("Material Pm", f"{_f(pwr.get('Pm'), 3)} kW"),
+        ("Incline Pi", f"{_f(pwr.get('Pi'), 3)} kW"),
         ("Shaft power Ps", f"{_f(pwr.get('Ps'), 2)} kW"),
         ("Motor — normal duty", f"{_f(pwr.get('motor_normal'), 2)} kW"),
         ("Motor — flood floor", f"{_f(pwr.get('motor_flood_min'), 2)} kW"),
         ("Motor selected", f"{_f(pwr.get('motor'), 1)} kW "
-                           f"(governed by {pwr.get('motor_governed_by','—')})"),
-        ("Running torque Tr", f"{_i(tor.get('Tr'))} Nm"),
-        ("Start torque Ts", f"{_i(tor.get('Ts'))} Nm"),
+                           f"(governed by {pwr.get('motor_governed_by', '—')})"),
+        ("Running / start torque", f"{_i(tor.get('Tr'))} / {_i(tor.get('Ts'))} Nm"),
     ], st))
 
-    # ── Drive train ───────────────────────────────────────────────────────────
-    gbx = results.get("gbx_r", {}) or {}
-    story.append(Paragraph("Drive Train", st["h2"]))
-    story.append(_kv_table([
-        ("Speed", f"{_i(payload.get('N'))} rpm"),
-        ("Gear reducer", str(gbx.get("model", "—"))),
-        ("Reducer rated torque", f"{_i(gbx.get('Tn_derated') or gbx.get('Tn'))} Nm"),
-        ("AGMA service factor", f"{_f(gbx.get('agma_sf'), 2)}"),
-        ("Torque check", "OK" if gbx.get("tOk") else "review"),
-        ("Motor", f"{_f(pwr.get('motor'), 1)} kW "
-                  f"(governed by {pwr.get('motor_governed_by', '—')})"),
-    ], st))
-
-    # ── Shaft, bearings & structural ──────────────────────────────────────────
-    brg = results.get("brg_r", {}) or {}
+    story.append(Paragraph("Shaft, Bearings &amp; Structural", st["h2"]))
     stub = results.get("stub_shaft") or {}
+    sa = results.get("shaft_auto", {}) or {}
     defl_mm = (results.get("deflection") or 0) * 1000
     defl_lim_mm = (results.get("defl_limit") or 0) * 1000
-    sa = results.get("shaft_auto", {}) or {}
-    story.append(Paragraph("Shaft, Bearings & Structural", st["h2"]))
-    rows = [
+    srows = [
         ("Shaft torsional stress", f"{_f(tor.get('tau'), 1)} MPa "
                                    f"(allow {_i(payload.get('sallow', 40))} MPa)"),
         ("Shaft deflection", f"{_f(defl_mm, 2)} mm (limit {_f(defl_lim_mm, 2)} mm)"),
         ("Critical-speed ratio", f"{_f(results.get('nc_ratio'), 2)} "
                                  f"(Nc {_i(results.get('nc'))} rpm)"),
+        ("Auto-sizing basis", str(sa.get("governed_by", "—"))),
+        ("Bearing L10", f"{_i(brg.get('L10'))} h (target {_i(brg.get('L10_target', 20000))} h)"),
     ]
-    if sa.get("governed_by"):
-        rows.append(("Auto-sizing basis", str(sa.get("governed_by"))))
     if stub:
-        rows.append(("Stub shaft journal", f"Ø{_f(stub.get('journal_mm'), 0)} mm "
-                                           f"(τ {_f(stub.get('journal_tau_mpa'), 1)} MPa)"))
-    rows += [
-        ("Bearing", str(brg.get("name", "—"))),
-        ("Bearing L10 life", f"{_i(brg.get('L10'))} h (target {_i(brg.get('L10_target', 20000))} h)"),
-        ("Bearing bore fit", f"bore {_f(brg.get('bore_mm'), 0)} mm ≥ seat "
-                             f"{_f(brg.get('bore_min_mm'), 0)} mm"
-                             + ("" if brg.get("bore_ok", True) else "  — TOO SMALL")),
-    ]
-    story.append(_kv_table(rows, st))
+        srows.append(("Stub shaft journal", f"Ø{_f(stub.get('journal_mm'), 0)} mm"))
+    story.append(_kv_table(srows, st))
 
-    # ── Flooding transient ────────────────────────────────────────────────────
     if fl:
         story.append(Paragraph("Flooding Transient (P_flooding)", st["h2"]))
-        story.append(Paragraph(
-            "An instantaneous surge (like starting torque), not a continuous "
-            "duty — ridden out on the motor's short-term overload, not added "
-            "to the thermal rating.", st["body"]))
-        story.append(Spacer(1, 3))
         story.append(_kv_table([
-            ("Flood zone", f"{fl.get('mode','—')} "
-                          f"(L_flood = {_f(fl.get('L_flood_m'), 1)} of {_f(fl.get('L_total_m'), 1)} m)"),
-            ("Bulk volume", f"{_f(fl.get('V_m3'), 2)} m3  ({_i(fl.get('mass_kg'))} kg)"),
-            ("Bulk weight", f"{_f((fl.get('weight_N') or 0) / 1000, 1)} kN"),
-            ("Churn torque", f"{_i(fl.get('T_Nm'))} Nm  (K = {_f(fl.get('K_churn'), 2)}, "
-                            f"R_eff = {_f(fl.get('R_eff_m'), 2)} m)"),
-            ("Peak power (motor)", f"{_f(fl.get('P_flood_motor_kW'), 1)} kW"),
-            ("Overload demand", f"{_f((fl.get('overload_demand') or 0) * 100, 0)} % of rating "
-                               f"(limit {_f((fl.get('overload_factor') or 2) * 100, 0)} %)"),
+            ("Flood zone", f"{fl.get('mode', '—')} (L_flood {_f(fl.get('L_flood_m'), 1)} m)"),
+            ("Bulk volume / weight", f"{_f(fl.get('V_m3'), 2)} m3 / "
+                                     f"{_f((fl.get('weight_N') or 0) / 1000, 1)} kN"),
+            ("Churn torque", f"{_i(fl.get('T_Nm'))} Nm (K {_f(fl.get('K_churn'), 2)}, "
+                            f"R_eff {_f(fl.get('R_eff_m'), 2)} m)"),
+            ("Peak power / overload demand",
+             f"{_f(fl.get('P_flood_motor_kW'), 1)} kW / "
+             f"{_f((fl.get('overload_demand') or 0) * 100, 0)}%"),
         ], st))
 
-    # ── Wear & service life ───────────────────────────────────────────────────
-    wear = results.get("wear", {}) or {}
     if wear:
-        story.append(Paragraph("Wear & Service Life", st["h2"]))
+        story.append(Paragraph("Wear &amp; Service Life", st["h2"]))
         story.append(_kv_table([
-            ("Tip (circumferential) speed", f"{_f(wear.get('v_tip'), 2)} m/s"),
+            ("Tip speed", f"{_f(wear.get('v_tip'), 2)} m/s"),
             ("Wear rate", f"{_f(wear.get('wrate_mm_h'), 4)} mm/h"),
-            ("Contact pressure", f"{_f(wear.get('P_contact_kPa'), 1)} kPa"),
-            ("Hardfacing deposit", f"{_f(wear.get('thick_mm'), 1)} mm "
-                                   f"(400–450 BHN overlay, carrying edge)"),
-            ("Estimated liner life", f"{_f(wear.get('life_h'), 0)} h"
-                                     f"  (~{_f(wear.get('life_t'), 0)} t throughput)"),
+            ("Estimated liner life", f"{_f(wear.get('life_h'), 0)} h "
+                                     f"(~{_f(wear.get('life_t'), 0)} t)"),
         ], st))
 
-    # ── Material properties ───────────────────────────────────────────────────
     mat = results.get("mat") or {}
+    mp = results.get("mat_props") or {}
     if mat:
-        flags = mat.get("flags") or []
-        story.append(Paragraph("Material Properties", st["h2"]))
+        story.append(Paragraph("Material Properties &amp; Factors", st["h2"]))
         story.append(_kv_table([
             ("Material", str(mat.get("name", payload.get("mat", "—")))),
             ("Bulk density", f"{_f(mat.get('rho'), 2)} t/m3"),
             ("CEMA code", str(mat.get("cema_code", "—"))),
-            ("Abrasiveness", str(mat.get("abr", "—"))),
-            ("Flowability", str(mat.get("flowability", "—"))),
-            ("Max trough loading (class)", f"{_f((mat.get('fill_max') or 0) * 100, 0)} %"),
-            ("Hazard flags", ", ".join(flags) if flags else "none"),
+            ("Abrasiveness / flow", f"{mat.get('abr', '—')} / {mat.get('flowability', '—')}"),
+            ("λ (material factor)", f"{_f(mp.get('lam'), 2)}"),
+            ("Ks / Wc", f"{_f(mp.get('Ks'), 2)} / {_f(mp.get('wc'), 2)}"),
+            ("Max trough loading", f"{_f((mat.get('fill_max') or 0) * 100, 0)} %"),
         ], st))
 
-    # ── Trough supports ───────────────────────────────────────────────────────
-    tsup = results.get("trough_support") or {}
-    if tsup:
-        story.append(Paragraph("Trough Supports", st["h2"]))
-        story.append(_kv_table([
-            ("External supports", f"{_i(tsup.get('n_supports'))} saddles/legs"),
-            ("Support spacing", f"{_f(tsup.get('support_span_m'), 2)} m "
-                               f"(≤ {_f(tsup.get('max_span_m'), 2)} m, "
-                               f"{tsup.get('governed_by', '—')})"),
-            ("Load per support", f"{_f(tsup.get('support_load_kN'), 1)} kN"),
-        ], st))
+    story.append(Paragraph("Sealing &amp; Gaskets", st["h2"]))
+    story.append(_kv_table([
+        ("Sealing class", str(seal.get("class_label", "—"))),
+        ("Cover gasket", f"{seal.get('gasket', '—')} ({_f(seal.get('gasket_t_mm'), 0)} mm)"),
+        ("Shaft seal", str(seal.get("shaft_seal", "—"))),
+        ("Cover bolt spacing", f"{seal.get('cover_bolt_mm', '—')} mm "
+                               f"(≤ {seal.get('max_bolt_mm', '—')} mm)"),
+    ], st))
 
-    # ── Sealing & gaskets ─────────────────────────────────────────────────────
-    seal = results.get("sealing") or {}
-    if seal:
-        story.append(Paragraph("Sealing & Gaskets", st["h2"]))
-        story.append(_kv_table([
-            ("Sealing class", str(seal.get("class_label", "—"))),
-            ("Cover gasket", f"{seal.get('gasket', '—')} "
-                             f"({_f(seal.get('gasket_t_mm'), 0)} mm)"),
-            ("Shaft seal", str(seal.get("shaft_seal", "—"))),
-            ("Cover bolt spacing", f"{seal.get('cover_bolt_mm', '—')} mm "
-                                   f"(≤ {seal.get('max_bolt_mm', '—')} mm required)"
-                                   + ("" if seal.get("bolt_ok", True) else "  — TIGHTEN")),
-        ], st))
+    story.append(Paragraph("Trough Supports", st["h2"]))
+    story.append(_kv_table([
+        ("External supports", f"{_i(tsup.get('n_supports'))} saddles/legs"),
+        ("Support spacing", f"{_f(tsup.get('support_span_m'), 2)} m "
+                           f"(≤ {_f(tsup.get('max_span_m'), 2)} m, {tsup.get('governed_by', '—')})"),
+        ("Load per support", f"{_f(tsup.get('support_load_kN'), 1)} kN"),
+    ], st))
 
-    # ── Bill of materials ─────────────────────────────────────────────────────
+    if sensitivity:
+        _sensitivity_section(story, st, sensitivity)
+
+    story.append(PageBreak())
+    _assumptions_register(story, st, results, payload)
+    _calc_references(story, st)
+
     bom_tbl = _bom_table(results, payload, st)
     if bom_tbl is not None:
-        story.append(PageBreak())
         story.append(Paragraph("Bill of Materials", st["h2"]))
         story.append(bom_tbl)
 
-    # ── Design-health checks ──────────────────────────────────────────────────
-    story.append(Paragraph("Design-Health Checks", st["h2"]))
-    story.append(_checks_table(results, payload, st))
-
-    # ── Warnings ──────────────────────────────────────────────────────────────
     crit = warns.get("crit") or []
     adv = warns.get("adv") or []
     if crit or adv:
@@ -449,8 +613,8 @@ def build_report(payload: dict, results: dict, path: str) -> str:
     story.append(Spacer(1, 8))
     story.append(HRFlowable(width="100%", thickness=0.6, color=_GRID))
     story.append(Paragraph(
-        "Generated by VECTRIX™ — figures are engine output for the stated "
-        "inputs; confirm against project specifications before manufacture.",
+        "VECTRIX™ internal design record — CONFIDENTIAL. Engine output for the "
+        "stated inputs; confirm against project standards before manufacture.",
         st["sub"]))
 
     doc.build(story)

@@ -192,6 +192,7 @@ CALC_TABS = [
     {"id": "drive",      "label": "Drive Train"},
     {"id": "components", "label": "BOM"},
     {"id": "materials",  "label": "Materials"},
+    {"id": "review",     "label": "Review"},
 ]
 
 # ── Default calculation payload sent on startup ───────────────────────────

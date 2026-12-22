@@ -258,18 +258,45 @@ class ShellWindow(QMainWindow):
                 "Run a calculation first — there's no design to report yet.")
             return
 
-        # Default filename from the model number when available.
-        default_name = "ScrewConveyor_Report.pdf"
+        # Ask which report to produce. Internal = full design record (calcs,
+        # margins, sensitivity, review sign-off); External = IP-safe customer
+        # submittal (finished spec + compliance only).
+        box = QMessageBox(self)
+        box.setWindowTitle("PDF Report")
+        box.setText("Which report do you want to generate?")
+        box.setInformativeText(
+            "Internal — full design record: calculations, margins, sensitivity "
+            "and the design-review sign-off.\n\n"
+            "External — customer submittal: finished specification and compliance "
+            "only, with methods and margins withheld.")
+        internal_btn = box.addButton("Internal (full)", QMessageBox.AcceptRole)
+        external_btn = box.addButton("External (customer)", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked not in (internal_btn, external_btn):
+            return
+        scope = "internal" if clicked is internal_btn else "external"
+
+        # Prefer the active workspace's own generator — it pulls in the design
+        # review record and sensitivity sweeps for the internal scope.
+        gen = getattr(self._active, "_generate_report", None)
+        if callable(gen):
+            gen(scope)
+            return
+
+        # Fallback for workspaces without a dedicated generator.
+        default_name = f"ScrewConveyor_{scope}.pdf"
         try:
             from modules.conveyor.model_number import generate_model_number
             mn = generate_model_number(ctx["results"]).full_string
             if mn:
-                default_name = f"{mn.replace('/', '-').replace(' ', '_')}.pdf"
+                default_name = f"{mn.replace('/', '-').replace(' ', '_')}_{scope}.pdf"
         except Exception:
             pass
 
         path, _ = QFileDialog.getSaveFileName(
-            self, "Save Design Report", default_name, "PDF files (*.pdf)")
+            self, f"Save {scope.capitalize()} Report", default_name, "PDF files (*.pdf)")
         if not path:
             return
         if not path.lower().endswith(".pdf"):
@@ -277,7 +304,7 @@ class ShellWindow(QMainWindow):
 
         try:
             from modules.conveyor.report import build_report
-            build_report(ctx["payload"], ctx["results"], path)
+            build_report(ctx["payload"], ctx["results"], path, scope=scope)
         except Exception as exc:  # pragma: no cover - surfaced to the user
             QMessageBox.critical(self, "PDF Report",
                                  f"Could not generate the report:\n{exc}")
