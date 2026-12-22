@@ -77,7 +77,9 @@ class _SweepChart(QFrame):
         for ax in ("left", "bottom"):
             self._plot.getAxis(ax).setPen(pg.mkPen(BORDER))
             self._plot.getAxis(ax).setTextPen(pg.mkPen(TEXT3))
-        self._plot.addLegend(offset=(10, 6), labelTextColor=TEXT2)
+        self._plot.addLegend(offset=(10, 6), labelTextColor=TEXT2,
+                             brush=pg.mkBrush(_qc(PANEL, 0.90)),
+                             pen=pg.mkPen(_qc(BORDER, 0.9)))
         lay.addWidget(self._plot)
 
         self._note = QLabel("")
@@ -124,26 +126,32 @@ class _SweepChart(QFrame):
                             pen=pg.mkPen(color, width=2.4), name=ser.get("name"))
             y_unit = ser.get("unit", "")
 
-        # Horizontal limit lines.
-        for lim in s.get("limits", []):
+        # Horizontal limit lines. Labels are staggered toward the right so they
+        # clear the top-left legend and each other, and get an opaque background
+        # so they read over the curves and gridlines.
+        for i, lim in enumerate(s.get("limits", [])):
             val = lim.get("value")
             if val is None:
                 continue
             color = _COLORS.get(lim.get("color", "DANGER"), DANGER)
+            pos = max(0.18, 0.66 - 0.20 * i)
             line = pg.InfiniteLine(
                 pos=val, angle=0,
                 pen=pg.mkPen(color, width=1.5, style=Qt.PenStyle.DashLine),
                 label=f"{lim.get('name')} ({val:g})",
-                labelOpts={"color": color, "position": 0.5})
+                labelOpts={"color": color, "position": pos,
+                           "fill": pg.mkBrush(_qc(PANEL, 0.88))})
             self._plot.addItem(line)
 
-        # Vertical nominal-design marker.
+        # Vertical nominal-design marker — label at the bottom, clear of the
+        # horizontal limit labels near the top.
         nom = s.get("nominal_x")
         if nom is not None:
             self._plot.addItem(pg.InfiniteLine(
                 pos=nom, angle=90,
                 pen=pg.mkPen(TEXT3, width=1, style=Qt.PenStyle.DotLine),
-                label="design", labelOpts={"color": TEXT3, "position": 0.95}))
+                label="design", labelOpts={"color": TEXT3, "position": 0.06,
+                                           "fill": pg.mkBrush(_qc(PANEL, 0.88))}))
 
         self._plot.setLabel("bottom", s.get("x_label", ""),
                             color=TEXT3, **{"font-size": "11pt"})
