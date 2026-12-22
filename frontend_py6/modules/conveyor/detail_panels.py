@@ -448,6 +448,7 @@ class StructuralPanel(_ScrollPanel):
         hang = _Card("link", "Hanger Loads")
         self._s_hcount = hang.add(_Row("Hangers", unit="pcs"))
         self._s_hspan = hang.add(_Row("Hanger span", unit="m"))
+        self._s_hmaxspan = hang.add(_Row("CEMA max span", unit="m"))
         self._s_hload = hang.add(_Row("Load per hanger", unit="kN"))
         self._s_react = hang.add(_Row("Reaction force", unit="kN"))
         self._s_recbrg = hang.add(_Row("Recommended brg"))
@@ -455,6 +456,7 @@ class StructuralPanel(_ScrollPanel):
 
         key = _Card("key", "Shaft Key & System")
         self._s_keyb = key.add(_Row("Key width (b)", unit="mm"))
+        self._s_shaftI = key.add(_Row("Shaft I (bending)", unit="cm⁴"))
         self._s_smass = key.add(_Row("Screw mass", unit="kg"))
         self._s_tmass = key.add(_Row("Trough mass (est)", unit="kg"))
         self._s_endreact = key.add(_Row("End support reac.", unit="kN"))
@@ -499,6 +501,13 @@ class StructuralPanel(_ScrollPanel):
         h_load = r_kn / max(h_count, 1)
         self._s_hcount.set(h_count)
         self._s_hspan.set(_fmt(s.get("hanger_span"), 2))
+        # CEMA max allowable span for this D & abrasion class; flag if the
+        # actual hanger span exceeds it.
+        max_span = hgr.get("max_span")
+        act_span = s.get("hanger_span")
+        self._s_hmaxspan.set(
+            _fmt(max_span, 1),
+            ok=(act_span is None or max_span is None or act_span <= max_span))
         self._s_hload.set(_fmt(h_load, 1), ok=h_load <= 10)
         self._s_react.set(_fmt(s.get("R_kN"), 1))
         # Recommended bearing: UC + round(D*100/5)*5 + 200, from the .tsx.
@@ -509,6 +518,9 @@ class StructuralPanel(_ScrollPanel):
             self._s_recbrg.set(f"UC{int(round(D * 100 / 5) * 5 + 200)}")
 
         self._s_keyb.set(s.get("key_b"))
+        # Shaft second moment of area, m⁴ → cm⁴ (×1e8) for readability.
+        tor = R.get("tor", {}) or {}
+        self._s_shaftI.set(_fmt((tor.get("I_m4") or 0) * 1e8, 4))
         self._s_smass.set(_fmt_int(s.get("screw_mass")))
         self._s_tmass.set(_fmt_int(s.get("trough_mass")))
         self._s_endreact.set(_fmt(s.get("end_react"), 1))
