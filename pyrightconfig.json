@@ -16,10 +16,11 @@
     "even though the app runs correctly. That is a false positive from the",
     "editor, not a defect in the code.",
     "",
-    "Keep frontend_py6 FIRST. The repo root contains a legacy main.py that",
-    "shadows frontend_py6/main.py when the root is searched first — the same",
-    "collision that breaks `import main` at runtime if sys.path is ordered",
-    "the other way."
+    "Keep frontend_py6 FIRST so its top-level `core.*`/`modules.*` imports",
+    "resolve. The pre-refactor root modules (old main.py, db.py, din.py,",
+    "kws.py, process_modules.py, etc.) have been archived under legacy/ and",
+    "are excluded below — they are superseded by backend/ + frontend_py6/ and",
+    "are kept only for reference."
   ],
 
   "extraPaths": [
@@ -37,6 +38,7 @@
     "**/node_modules",
     "temp_pip_check",
     "frontend",
+    "legacy",
     ".git"
   ],
 
