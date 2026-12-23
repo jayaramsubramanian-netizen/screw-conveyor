@@ -544,9 +544,9 @@ class MaterialsPanel(_ScrollPanel):
     """
 
     _REC_SECTIONS = [
-        ("trough",     "□",  "Trough",     "#60a5fa"),
+        ("trough",     "box",   "Trough",     "#60a5fa"),
         ("flight",     "screw", "Flights",    "#f97316"),
-        ("shaft",      "gear", "Shaft",      "#a78bfa"),
+        ("shaft",      "gear",  "Shaft",      "#a78bfa"),
         ("treatments", "flame", "Treatments", "#fb923c"),
     ]
 
@@ -665,27 +665,53 @@ class MaterialsPanel(_ScrollPanel):
             if not items:
                 continue
             block = QFrame()
+            # Scope the background to the block by objectName; a bare "QFrame {}"
+            # rule cascades onto every child QLabel (QLabel subclasses QFrame),
+            # which stacked a translucent box behind each line — the box-in-box
+            # that made this section unreadable.
+            block.setObjectName("recBlock")
+            # Theme-adaptive surface — the old hardcoded rgba(0,0,0,0.22)/light
+            # text was built for the dark theme and turned into muddy grey with
+            # near-invisible text under the light theme.
             block.setStyleSheet(
-            f"QFrame {{" "background-color: rgba(0,0,0,0.2); border-radius: 7px;"
-             f"}}"
-        )
+                f"#recBlock {{ background-color: {PANEL2}; "
+                f"border: 1px solid {BORDER}; border-radius: 7px; }}"
+            )
             col = QVBoxLayout(block)
             col.setContentsMargins(11, 9, 11, 9)
-            col.setSpacing(3)
-            head = QLabel(f"{icon} {label}")
-            head.setStyleSheet(
-            f"QFrame {{" f"color: {colour}; font-size: 16px; font-weight: 700; "
-                f"border: none;" f"}}"
-        )
-            col.addWidget(head)
+            col.setSpacing(4)
+
+            # Header: real pixmap icon (not the raw keyword) + coloured label.
+            head_w = QWidget()
+            head_w.setStyleSheet("background: transparent;")
+            head_l = QHBoxLayout(head_w)
+            head_l.setContentsMargins(0, 0, 0, 0)
+            head_l.setSpacing(6)
+            ic = QLabel()
+            if icon in icons.available():
+                ic.setPixmap(icons.pixmap(icon, colour, 16))
+            else:
+                ic.setText(icon)
+            ic.setStyleSheet("background: transparent; border: none;")
+            head_l.addWidget(ic)
+            hlbl = QLabel(label)
+            hlbl.setStyleSheet(
+                f"QLabel {{ color: {colour}; font-size: 16px; font-weight: 700; "
+                f"background: transparent; border: none; }}"
+            )
+            head_l.addWidget(hlbl)
+            head_l.addStretch()
+            col.addWidget(head_w)
+
             for text in items:
                 line = QLabel(f"• {text}")
                 line.setWordWrap(True)
                 line.setStyleSheet(
-            f"QFrame {{" f"color: #b0c8e0; font-size: 16px; "
-                    f"border: none; border-left: 2px solid {rgba(colour, 0.333)}; "
-                    f"padding-left: 8px;" f"}}"
-        )
+                    f"QLabel {{ color: {TEXT2}; font-size: 16px; "
+                    f"background: transparent; border: none; "
+                    f"border-left: 2px solid {rgba(colour, 0.45)}; "
+                    f"padding-left: 8px; }}"
+                )
                 col.addWidget(line)
             self._recs_grid.addWidget(block, slot // 2, slot % 2)
             slot += 1

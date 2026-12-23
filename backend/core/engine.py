@@ -40,13 +40,22 @@ def psz_of(mat: dict) -> float:
 # CEMA stepped model (default) or continuous exponential.
 # Matches JS aFact() exactly.
 
-def mat_recs(mat: dict) -> dict:
-    """Generate material and surface recommendations based on material properties."""
+def mat_recs(mat: dict, is_pipe: bool = False, duty_h: float = 16) -> dict:
+    """Material and surface recommendations from the material AND the design.
+
+    Depends on the shaft selection (hollow pipe vs. solid screw shaft) and the
+    duty hours, not just the material — so the shaft rows and the special
+    additions (hard-facing, wear liners) track what the design actually is.
+    """
     abr   = mat.get("abr", "Low")
     cls   = mat.get("cls", "I")
     moist = mat.get("moist", 0)
     temp  = mat.get("temp_max", 200)
     wc    = calc_wc(mat)
+
+    high = abr in ("High", "Very High")
+    med  = abr == "Medium"
+    long_life = duty_h >= 16
 
     trough = []
     flight = []
@@ -55,10 +64,9 @@ def mat_recs(mat: dict) -> dict:
     notes  = []
 
     # Trough
-    if abr in ("High", "Very High"):
-        trough.append("Hardox 450 / AR400 (6–10 mm) — abrasion-resistant liner")
-        trough.append("Replaceable bolt-on wear liners at inlet/outlet")
-    elif abr == "Medium":
+    if high:
+        trough.append("Hardox 450 / AR400 (6–10 mm) — abrasion-resistant plate")
+    elif med:
         trough.append("Carbon steel S355 (6–8 mm)")
     else:
         if moist > 10:
@@ -71,30 +79,47 @@ def mat_recs(mat: dict) -> dict:
     elif temp > 150:
         trough.append("Thermal insulation jacket recommended for T > 150°C")
 
-    # Flights
-    if abr in ("High", "Very High"):
-        flight.append("S355 6–8 mm + EN14700-T Fe16 hard-face")
-        flight.append("Flame harden OD to 50–55 HRC")
-    elif abr == "Medium":
+    # Flights (base material — hard-facing lives under Treatments)
+    if high:
+        flight.append("S355 base plate 6–8 mm")
+    elif med:
         flight.append("S355 / AISI 4140 — standard flight steel")
-        flight.append("Overlay weld OD edge with 55HRC wire if >8,000 h target life")
     else:
-        flight.append("S355 / AISI 1045 standard flights")
+        flight.append("S355 / AISI 1045 — standard flights")
 
     if moist > 20:
-        flight.append("Stainless 316L recommended for sticky/wet materials")
+        flight.append("Stainless 316L for sticky/wet materials")
 
-    # Shaft
-    shaft.append("S355 / AISI 1045 solid bar — standard duty")
+    # Shaft — tracks the pipe vs. solid selection
+    if is_pipe:
+        shaft.append("EN10210 S355J2H structural pipe — hollow screw shaft")
+        shaft.append("Solid stub shafts (AISI 1045, 42CrMo4 for high torque) "
+                     "turned to journals, stepped up to the pipe bore")
+    else:
+        shaft.append("S355 / AISI 1045 solid bar — standard duty")
+        if cls in ("III", "IV"):
+            shaft.append("EN10210 S355J2H pipe viable for light duty")
     if temp > 200:
         shaft.append("42CrMo4 alloy steel for T > 200°C service")
-    if cls in ("III", "IV"):
-        shaft.append("EN10210 S355J2H pipe viable for light duty")
 
-    # Surface treatments
-    if abr in ("High", "Very High"):
+    # Surface treatments & special additions — hard-facing and wear liners,
+    # with the consumable/liner material called out.
+    if high:
+        treats.append("Hard-face flight OD: EN14700-T Fe16 overlay, 58–62 HRC")
+        treats.append("Replaceable bolt-on wear liners (Hardox 450), full length")
+        treats.append("Flame/induction harden flight edges to 50–55 HRC")
         treats.append("Flame harden lower trough to 48–52 HRC")
-        treats.append("Induction harden flight edges")
+    elif med:
+        treats.append("Hard-face flight OD: EN14700-T Fe8 overlay (~55 HRC) "
+                      "for >8,000 h target life")
+        treats.append("Bolt-on wear liners (AR400) at inlet & outlet impact zones")
+        if long_life:
+            treats.append("Flame harden flight OD to 50–55 HRC")
+    else:
+        if wc > 1.0:
+            treats.append("Optional flight-edge hard-facing (Fe8 overlay) "
+                          "for extended service")
+
     if moist > 15:
         treats.append("Hot-dip galvanise trough exterior")
         treats.append("Epoxy coat internal surfaces — food-grade if applicable")
@@ -104,6 +129,9 @@ def mat_recs(mat: dict) -> dict:
         notes.append(f"CEMA Class {cls} — elevated power factor, hardened components advised")
     if wc > 2.0:
         notes.append("High wear coefficient — inspect flights every 2,000 h")
+    if is_pipe:
+        notes.append("Hollow pipe shaft: confirm stub-shaft journal sizing and "
+                     "bearing bore fit")
 
     return {
         "trough":     trough,
@@ -1719,7 +1747,7 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "mass": screw_mass,
             "total": cost_total,
         },
-        "recs": mat_recs(mat),
+        "recs": mat_recs(mat, is_pipe=is_pipe, duty_h=duty_h),
         "eff": {
             "fill_pct": fill_pct,
             "cap_util": cap_util,
