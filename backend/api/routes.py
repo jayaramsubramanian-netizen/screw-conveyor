@@ -51,13 +51,30 @@ def mat_to_dict(m: Material) -> dict:
     ]}
 
 
+def _collapse_dupe_words(name: str) -> str:
+    """Drop consecutive duplicate words, case-insensitively, keeping the first
+    occurrence's casing: 'Sand dry dry' -> 'Sand dry'. Idempotent."""
+    out: list[str] = []
+    for w in (name or "").split():
+        if out and out[-1].lower() == w.lower():
+            continue
+        out.append(w)
+    return " ".join(out)
+
+
 def get_mat(name: str, db: Session) -> dict:
-    """Resolve a material by name. Exact then case-insensitive; a genuine miss
-    raises 404 rather than silently substituting the alphabetically-first
+    """Resolve a material by name. Exact, then case-insensitive, then with
+    consecutive duplicate words collapsed (so a design saved against an old
+    'Sand dry dry' name still resolves after the DB name cleanup). A genuine
+    miss raises 404 rather than silently substituting the alphabetically-first
     material (which would compute every result at the wrong density)."""
     m = db.query(Material).filter(Material.name == name).first()
     if not m and name:
         m = db.query(Material).filter(Material.name.ilike(name)).first()
+    if not m and name:
+        cleaned = _collapse_dupe_words(name)
+        if cleaned != name:
+            m = db.query(Material).filter(Material.name.ilike(cleaned)).first()
     if not m:
         if db.query(Material).count() == 0:
             raise HTTPException(503, "No materials in database. Run: python -m backend.db.seed")
