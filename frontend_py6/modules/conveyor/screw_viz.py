@@ -593,11 +593,15 @@ class ScrewViz2D(QWidget):
         n_turns = max(1.0, self._L / max(self._P_eff, 0.01))
         path1 = self._make_helix_path(PL, iW, cy, D_px, n_turns, self._phase, 0.0)
         path2 = self._make_helix_path(PL, iW, cy, D_px, n_turns, self._phase, math.pi)
-        p.setPen(QPen(QColor(_FLIGHT_COLOR), 2))
+        # Flights are the screw geometry, not the hero — keep them faint so the
+        # amber material bed reads on top of them rather than competing.
+        pen1 = QPen(QColor(_FLIGHT_COLOR), 1.6)
+        col1 = QColor(_FLIGHT_COLOR); col1.setAlphaF(0.55); pen1.setColor(col1)
+        p.setPen(pen1)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(path1)
-        pen2 = QPen(QColor(_FLIGHT_COLOR), 1.5)
-        col2 = QColor(_FLIGHT_COLOR); col2.setAlphaF(0.5)
+        pen2 = QPen(QColor(_FLIGHT_COLOR), 1.2)
+        col2 = QColor(_FLIGHT_COLOR); col2.setAlphaF(0.30)
         pen2.setColor(col2)
         p.setPen(pen2)
         p.drawPath(path2)

@@ -165,26 +165,45 @@ class AxialDEM(_PBD):
         rad = math.sqrt(bed_area / (max(n, 1) * math.pi)) * 0.98
         rad = float(np.clip(rad, 0.02 * Dy, 0.08 * Dy))
         pts = _seed_grid(n, 0, Lx, 0, min(Dy, fill * Dy * 1.8), rad)
-        radii = rad * (1.0 + (np.random.rand(len(pts)) - 0.5) * 0.35)
+        radii = rad * (1.0 + (np.random.rand(len(pts)) - 0.5) * 0.22)
         super().__init__(pts, radii, mu=0.5, damp=0.99)
+        # Per-grain advection factor: the seed grid exits in aligned columns, so
+        # a rigid v_ax recycles feed in bursts (a clump at the inlet). A small
+        # speed spread smears the columns into a continuous conveyed stream.
+        self.vfac = 1.0 + (np.random.rand(len(self.pos)) - 0.5) * 0.16
 
     def _apply_walls(self) -> None:
-        p, r, v = self.pos, self.rad, self.vel
+        # Closed box during the PBD solve — the trough floor/ceiling and both
+        # ends. Conveying and wrap-around are handled in step() AFTER velocity
+        # recovery (see below), so they never inject spurious velocity.
+        p, r = self.pos, self.rad
         p[:, 1] = np.clip(p[:, 1], r, self.Dy - r)
-        left = p[:, 0] < r
-        p[left, 0] = r[left]
-        # Grains conveyed off the right re-enter as fresh feed dropping in near
-        # the left, instead of wrapping at floor level (which jams the inlet).
-        right = p[:, 0] > self.Lx - r
-        if right.any():
-            k = int(right.sum())
-            p[right, 0] = r[right] + np.random.rand(k) * 0.12 * self.Lx
-            p[right, 1] = self.Dy * (0.55 + 0.4 * np.random.rand(k))
-            v[right] = 0.0
+        p[:, 0] = np.clip(p[:, 0], r, self.Lx - r)
 
-    def _external(self, dt: float) -> None:
-        # The flights (drawn moving at v_ax) carry the whole bed forward: the
-        # settled bed advects uniformly and wraps at the ends, so it reads as a
-        # continuous conveyed stream. Gravity + contacts keep it a clean layer.
+    def step(self, dt: float) -> None:
+        # Standard PBD step inside a closed box, then advect + wrap as a pure
+        # position shift. Doing the wrap here — not inside the solve — matters:
+        # the base class recovers velocity as (pos - prev)/dt, so teleporting a
+        # grain from the right edge back to the left during the solve would be
+        # read as a huge leftward velocity and would drag the whole bed upstream
+        # (the old recycle did exactly that). Shifting after velocity recovery
+        # keeps each grain's real velocity and gives uniform conveying.
+        self.vel[:, 1] -= self.g * dt
+        self.vel *= self.damp
+        prev = self.pos.copy()
+        self.pos += self.vel * dt
+        for _ in range(self.iters):
+            self._solve_contacts()
+            self._apply_walls()
+        self.vel = (self.pos - prev) / max(dt, 1e-6)
+
+        # Conveying: advance the bed downstream, flights in step with it.
         self.flight_x = (self.flight_x + self.v_ax * dt) % self.pitch
-        self.pos[:, 0] += self.v_ax * dt
+        self.pos[:, 0] += self.v_ax * self.vfac * dt
+        # Periodic wrap: a grain past the outlet re-enters at the inlet keeping
+        # its height and velocity, so density stays uniform — no feed tower, no
+        # upstream drift.
+        span = self.Lx - 2.0 * self.rad
+        over = self.pos[:, 0] > self.Lx - self.rad
+        if over.any():
+            self.pos[over, 0] -= span[over]
