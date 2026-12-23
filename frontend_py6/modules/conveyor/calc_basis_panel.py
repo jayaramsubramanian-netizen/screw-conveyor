@@ -43,14 +43,43 @@ from core.api_client import fetch_design
 pg.setConfigOptions(antialias=True, background=PANEL2, foreground=TEXT3)
 
 
+# Each sweep's range is derived from the CURRENT design value so the chart
+# always brackets the operating point (a fixed 0.1–0.6 m list missed any design
+# above 600 mm). `key` is the payload field, `lo_f`/`hi_f` scale the current
+# value, and `lo`/`hi` clamp to the engine's accepted range; `default` is used
+# only if the field is missing. `dec` is the rounding for the raw value, `to_x`
+# maps it to the plotted x.
 _SWEEP_DEFS = {
     "speed":  {"icon": "zap", "label": "Speed",  "x_label": "RPM",
-               "values": [10, 20, 30, 40, 50, 60, 80, 100, 120, 150]},
+               "key": "N", "default": 60.0, "lo": 5.0,  "hi": 300.0,
+               "lo_f": 0.3, "hi_f": 2.5, "dec": 0, "to_x": lambda v: round(v)},
     "diam":   {"icon": "", "label": "Diam",   "x_label": "Ø mm",
-               "values": [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6]},
+               "key": "D", "default": 0.3,  "lo": 0.05, "hi": 1.2,
+               "lo_f": 0.4, "hi_f": 1.5, "dec": 3, "to_x": lambda v: round(v * 1000)},
     "length": {"icon": "", "label": "Length", "x_label": "L (m)",
-               "values": [3, 5, 8, 10, 12, 15, 18, 20, 25, 30]},
+               "key": "L", "default": 10.0, "lo": 0.5,  "hi": 100.0,
+               "lo_f": 0.4, "hi_f": 2.0, "dec": 1, "to_x": lambda v: round(v, 1)},
 }
+
+
+def _sweep_values(sweep_type: str, base: dict) -> list[float]:
+    """10 raw values spanning a range around the current design value, clamped
+    to the engine's accepted bounds so the sweep always includes the operating
+    point instead of a fixed list that may fall entirely below it."""
+    import numpy as np
+    cfg = _SWEEP_DEFS[sweep_type]
+    try:
+        x0 = float(base.get(cfg["key"], cfg["default"]) or cfg["default"])
+    except (TypeError, ValueError):
+        x0 = cfg["default"]
+    lo = max(cfg["lo"], cfg["lo_f"] * x0)
+    hi = min(cfg["hi"], cfg["hi_f"] * x0)
+    if hi <= lo:                         # degenerate (x0 at a bound) → full range
+        lo, hi = cfg["lo"], cfg["hi"]
+    dec = cfg["dec"]
+    vals = {round(float(v), dec) if dec > 0 else float(round(v))
+            for v in np.linspace(lo, hi, 10)}
+    return sorted(vals)
 
 
 # ── Background sweep worker ────────────────────────────────────────────────
@@ -64,10 +93,9 @@ class _SweepWorker(QObject):
         self._base = base_payload
 
     def run(self) -> None:
-        cfg = _SWEEP_DEFS[self._sweep_type]
         points: list[dict] = []
 
-        for v in cfg["values"]:
+        for v in _sweep_values(self._sweep_type, self._base):
             if self._sweep_type == "diam":
                 x = round(v * 1000)
                 override = {"D": v, "P": v}
