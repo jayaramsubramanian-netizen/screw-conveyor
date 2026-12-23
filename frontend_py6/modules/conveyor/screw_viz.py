@@ -459,9 +459,12 @@ class ScrewViz2D(QWidget):
         rad_s = (self._N / 60.0) * 2 * math.pi
         v_ax = self._v_axial if self._v_axial > 0 else (self._P_eff * self._N / 60.0) * 0.85
         try:
+            # Negative ω so the bed is carried the same screen-direction as the
+            # drawn flight spokes (Qt rotate(+phase) is clockwise on screen,
+            # which is −θ in the sim's math coords).
             self._dem_cross = RadialDEM(
                 R=self._D / 2.0, r_shaft=self._shaft_od / 2.0,
-                fill=self._fill, omega=rad_s, abr=self._abr, n=200)
+                fill=self._fill, omega=-rad_s, abr=self._abr, n=200)
             self._dem_axial = AxialDEM(
                 Lx=max(self._L, 0.5), Dy=self._D, fill=self._fill,
                 pitch=self._P_eff, v_ax=v_ax, abr=self._abr, n=160)

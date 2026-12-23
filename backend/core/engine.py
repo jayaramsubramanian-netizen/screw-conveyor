@@ -1447,13 +1447,17 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     # bearing that carries the load but is too small to fit the shaft still
     # gets a usable suggestion.
     brg_adequate = None
+    needed_C = load * (L10_target * 60 * N / 1e6) ** (1 / p_brg)
     if db is not None and not (L10 >= L10_target and bore_ok):
         from backend.models.tables import Bearing as BrgTable
-        needed_C = load * (L10_target * 60 * N / 1e6) ** (1 / p_brg)
+        # Least-oversized adequate bearing: smallest dynamic rating C that still
+        # meets the L10 target AND accepts the shaft seat (bore ≥ mount_dia).
+        # Ordering by C (not bore) avoids recommending a seat-fitting bearing
+        # whose load/life rating is far above what the duty needs.
         brg_row = (db.query(BrgTable)
                    .filter(BrgTable.C >= needed_C,
                            BrgTable.bore >= mount_dia_mm)
-                   .order_by(BrgTable.bore).first())
+                   .order_by(BrgTable.C).first())
         if brg_row:
             brg_adequate = brg_row.name
 
