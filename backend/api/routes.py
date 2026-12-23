@@ -121,17 +121,53 @@ def get_motor(model: Optional[str], db: Session) -> Optional[dict]:
     }
 
 
+def _coerce_json_value(v):
+    """Turn a stringified list/dict back into a real list/dict.
+
+    The copy/edit dialog renders every field as text, so a JSON column such as
+    Material.app (a list like ['conv','cool']) comes back as the string
+    "['conv', 'cool']". Stored as-is, the read response then fails validation
+    (expects a list, gets a string). Parse it back to a list/dict."""
+    import ast
+    import json
+    if not isinstance(v, str):
+        return v
+    s = v.strip()
+    if not s:
+        return []
+    for parse in (json.loads, ast.literal_eval):
+        try:
+            out = parse(s)
+            if isinstance(out, (list, dict)):
+                return out
+            if isinstance(out, str):
+                return [out]
+        except Exception:
+            pass
+    # Fallback: comma-separated, stripped of brackets/quotes.
+    inner = s.strip("[]{}")
+    return [p.strip().strip("'\"") for p in inner.split(",") if p.strip()]
+
+
 def _clean_row(model_cls, payload: dict) -> dict:
-    """Filter a payload to the model's real columns, dropping id/custom.
+    """Filter a payload to the model's real columns, dropping id/custom, and
+    coerce JSON columns from stringified reprs back to lists/dicts.
 
     The copy workflow POSTs a full row fetched from a GET (which includes id
     and custom); without this, passing 'custom' both in the payload and as the
     explicit custom=True kwarg raises 'multiple values for keyword argument',
-    and a copied id collides on insert. Mirrors create_material.
+    and a copied id collides on insert.
     """
-    cols = {c.name for c in model_cls.__table__.columns}
-    return {k: v for k, v in payload.items()
-            if k in cols and k not in ("id", "custom")}
+    from sqlalchemy import JSON
+    cols = {c.name: c for c in model_cls.__table__.columns}
+    out = {}
+    for k, v in payload.items():
+        if k not in cols or k in ("id", "custom"):
+            continue
+        if isinstance(cols[k].type, JSON):
+            v = _coerce_json_value(v)
+        out[k] = v
+    return out
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -381,10 +417,7 @@ def create_material(payload: dict, db: Session = Depends(get_db)):
     existing = db.query(Material).filter(Material.name == payload.get("name")).first()
     if existing:
         raise HTTPException(409, f"Material '{payload['name']}' already exists")
-    cols = {c.name for c in Material.__table__.columns}
-    clean = {k: v for k, v in payload.items()
-             if k in cols and k not in ("id", "custom")}
-    m = Material(**clean, custom=True)
+    m = Material(**_clean_row(Material, payload), custom=True)
     db.add(m); db.commit(); db.refresh(m)
     return m
 
@@ -397,9 +430,8 @@ def update_material(name: str, payload: dict, db: Session = Depends(get_db)):
         raise HTTPException(404, f"Material '{name}' not found")
     if not bool(getattr(m, "custom", False)):
         raise HTTPException(403, "Built-in CEMA materials are read-only. Create a custom copy instead.")
-    for k, v in payload.items():
-        if hasattr(m, k) and k != "id":
-            setattr(m, k, v)
+    for k, v in _clean_row(Material, payload).items():
+        setattr(m, k, v)
     db.commit(); db.refresh(m)
     return m
 

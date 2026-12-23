@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
     QLabel, QComboBox, QDoubleSpinBox, QSpinBox,
     QCheckBox, QPushButton, QScrollArea, QFrame,
-    QSizePolicy,
+    QSizePolicy, QCompleter,
 )
 from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QFont
@@ -195,6 +195,30 @@ def _spin(lo: int, hi: int, val: int) -> QSpinBox:
     return w
 
 
+def _make_searchable(combo: QComboBox) -> None:
+    """Turn a long dropdown into a type-to-filter search box.
+
+    Editable with a case-insensitive 'contains' completer so the user can type
+    a fragment (e.g. 'coal') to narrow a 400+ item list. On focus-out the text
+    is snapped back to a real catalogue entry so the stored value stays valid."""
+    combo.setEditable(True)
+    combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+    combo.lineEdit().setPlaceholderText("type to search…")
+    comp = combo.completer()
+    comp.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+    comp.setFilterMode(Qt.MatchFlag.MatchContains)
+    comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+
+    def _snap() -> None:
+        txt = combo.currentText().strip()
+        i = combo.findText(txt, Qt.MatchFlag.MatchFixedString)   # exact (ci)
+        if i < 0:
+            i = combo.findText(txt, Qt.MatchFlag.MatchContains)   # first contains
+        combo.setCurrentIndex(i if i >= 0 else max(0, combo.currentIndex()))
+
+    combo.lineEdit().editingFinished.connect(_snap)
+
+
 def _combo(options: list[tuple[str, str]], current: str) -> QComboBox:
     """options = [(display, value), ...]"""
     w = QComboBox()
@@ -348,6 +372,7 @@ class InputSidebarPanel(QWidget):
         self._mat   = QComboBox()
         self._mat.setFixedHeight(26)
         self._mat.addItem(_DEFAULTS["mat"])    # populated properly in load_combos()
+        _make_searchable(self._mat)            # 400+ materials → type to filter
         self._cap   = _dspin(0.01, 5000.0, 1.0,  _DEFAULTS["cap"], decimals=1)
         self._L     = _dspin(0.5,  100.0,  0.5,  _DEFAULTS["L"], decimals=1)
         self._ang   = _dspin(-20.0, 45.0,  1.0,  _DEFAULTS["ang"], decimals=1)
@@ -453,6 +478,7 @@ class InputSidebarPanel(QWidget):
         self._brg = QComboBox()
         self._brg.setFixedHeight(26)
         self._brg.addItem(_DEFAULTS["brg"])
+        _make_searchable(self._brg)
         self._gbx = QComboBox()
         self._gbx.setFixedHeight(26)
         self._gbx.addItem("Auto (VECTRIX™)", "auto")
