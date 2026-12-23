@@ -61,7 +61,7 @@ class EngineInput(BaseModel):
     temp_c:         float = 20.0
 
     # Drive
-    brg:            str   = "UC210"
+    brg:            str   = "auto"
     gbx:            str   = "auto"
     bload:          Optional[float] = None
     hangers:        Optional[int]   = None

@@ -671,9 +671,13 @@ class BearingCard(_Card):
         load    = brg.get("load", 0.0)
         cp      = C / load if load > 0 else 0.0
         adequate = brg.get("adequate")
+        auto_sel = brg.get("auto_selected", False)
+        brg_name = brg.get("name", "—")
+        if auto_sel and brg_name != "—":
+            brg_name = f"{brg_name}  ·  auto-sized"
 
         rows = [
-            ("Bearing",    brg.get("name", "—"),                    TEXT),
+            ("Bearing",    brg_name,                                TEXT),
             ("C dynamic",  f"{_f(C,1)} kN",                         TEXT),
             ("Load",       f"{_f(load,2)} kN",                      TEXT),
             ("C/P ratio",  f"{_f(cp,2)}",                           TEXT),

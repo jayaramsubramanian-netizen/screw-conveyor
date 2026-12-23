@@ -1438,6 +1438,29 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
 
     # ── Bearing L10 ─────────────────────────────────────────────
     L10_target = 20000 if duty_h <= 8 else 40000 if duty_h <= 16 else 60000
+    mount_dia_mm  = (stub_shaft["journal_mm"] if stub_shaft is not None
+                     else sh_od_m * 1000.0)
+    p_brg = brg.get("p", 3) if brg else 3
+
+    # Auto-size when no bearing was chosen (name "auto"/blank/unknown — get_brg
+    # hands us {"auto": True}). Pick the least-oversized bearing that meets the
+    # L10 target AND accepts the shaft seat; mirrors the gearbox auto-sizing.
+    brg_auto_selected = False
+    if db is not None and (not brg or brg.get("auto") or brg.get("C") is None):
+        from backend.models.tables import Bearing as BrgTable
+        needed_C0 = load * (L10_target * 60 * N / 1e6) ** (1 / p_brg)
+        row = (db.query(BrgTable)
+               .filter(BrgTable.C >= needed_C0, BrgTable.bore >= mount_dia_mm)
+               .order_by(BrgTable.C).first())
+        if row is None:   # nothing meets both → largest that fits the seat
+            row = (db.query(BrgTable).filter(BrgTable.bore >= mount_dia_mm)
+                   .order_by(BrgTable.C.desc()).first()
+                   or db.query(BrgTable).order_by(BrgTable.C.desc()).first())
+        if row is not None:
+            brg = {k: getattr(row, k) for k in
+                   ["name", "C", "C0", "p", "bore", "speed_g", "seal", "role"]}
+            brg_auto_selected = True
+
     C_brg = brg.get("C", 43)
     p_brg = brg.get("p", 3)
     L10   = (C_brg / max(load, 0.001)) ** p_brg * 1e6 / (60 * N)
@@ -1446,12 +1469,7 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     # A bearing must physically accept the shaft that mounts in it, not just
     # carry the load. The mounting diameter is the stub journal when the
     # screw shaft is a hollow pipe, or the solid screw-shaft OD otherwise.
-    # Previously only the load rating was checked, so an undersized bearing
-    # could be selected for a large hollow pipe shaft as long as its C rating
-    # passed. The L10 "ok" now requires BOTH load life and bore fit.
     brg_bore_mm   = float(brg.get("bore", 0) or 0)
-    mount_dia_mm  = (stub_shaft["journal_mm"] if stub_shaft is not None
-                     else sh_od_m * 1000.0)
     bore_ok       = brg_bore_mm >= mount_dia_mm - 1e-6
     brg_bore_min  = mount_dia_mm      # the shaft seat the bore must accept
     # Find the smallest adequate bearing: meets L10_target AND accepts the
@@ -1551,7 +1569,11 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
         "D": D, "L": L, "N": N, "ang": ang, "is_pipe": is_pipe,
         "P_eff": P_eff, "mp": mp,
         "cap": {
-            "Qt": Qt, "Qv": Qv, "Qt_raw": Qt_raw,
+            # Volumetric reported consistent with the headline Qt (Qt = Qv·ρ).
+            # η_L stays a POWER correction only, so the displayed capacity and
+            # volumetric reconcile. Qv_oper keeps the η_L-derated operating value.
+            "Qt": Qt, "Qv": (Qt / mat["rho"] if mat.get("rho") else Qv),
+            "Qv_oper": Qv, "Qt_raw": Qt_raw,
             "Qt_body": Qt_body, "Qt_inlet": Qt_inlet,
             "Qt_outlet": Qt_outlet, "Qt_governing": Qt_governing,
             "fill": active_fill, "fill_actual": fill_actual,
@@ -1623,6 +1645,8 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
             "bore_min_mm": round(brg_bore_min, 1),
             "mount_dia_mm": round(mount_dia_mm, 1),
             "adequate": brg_adequate,
+            "auto_selected": brg_auto_selected,
+            "C0": brg.get("C0"), "needed_C": round(needed_C, 1),
         },
         "hgr": hgr,   # span/count already correct from user override logic
         "layout": layout,

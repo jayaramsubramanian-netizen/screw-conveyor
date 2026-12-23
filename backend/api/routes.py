@@ -52,21 +52,33 @@ def mat_to_dict(m: Material) -> dict:
 
 
 def get_mat(name: str, db: Session) -> dict:
+    """Resolve a material by name. Exact then case-insensitive; a genuine miss
+    raises 404 rather than silently substituting the alphabetically-first
+    material (which would compute every result at the wrong density)."""
     m = db.query(Material).filter(Material.name == name).first()
+    if not m and name:
+        m = db.query(Material).filter(Material.name.ilike(name)).first()
     if not m:
-        # Fall back to first available material instead of crashing
-        m = db.query(Material).order_by(Material.name).first()
-    if not m:
-        raise HTTPException(503, "No materials in database. Run: python -m backend.db.seed")
+        if db.query(Material).count() == 0:
+            raise HTTPException(503, "No materials in database. Run: python -m backend.db.seed")
+        raise HTTPException(404, f"Material '{name}' not found — pick one from the list.")
     return mat_to_dict(m)
 
 
+_BRG_COLS = ["name", "C", "C0", "p", "bore", "speed_g", "seal", "role"]
+
+
 def get_brg(name: str, db: Session) -> dict:
-    b = db.query(Bearing).filter(Bearing.name == name).first()
-    if not b:
-        # fallback to first bearing matching minimum bore
-        b = db.query(Bearing).order_by(Bearing.bore).first()
-    return {k: getattr(b, k) for k in ["name","C","C0","p","bore","speed_g","seal","role"]}
+    """Resolve the selected bearing, or hand the engine an auto sentinel.
+
+    A blank/'auto'/unknown name returns {"auto": True} so the engine sizes the
+    bearing to the duty (least-oversized that meets L10 and fits the shaft seat)
+    — never a silent fall-back to the smallest-bore catalogue bearing."""
+    if name and name.lower() != "auto":
+        b = db.query(Bearing).filter(Bearing.name == name).first()
+        if b:
+            return {k: getattr(b, k) for k in _BRG_COLS}
+    return {"auto": True}
 
 
 def get_gbx(model: str, db: Session) -> dict:

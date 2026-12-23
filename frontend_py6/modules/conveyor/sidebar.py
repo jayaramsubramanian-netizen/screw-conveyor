@@ -63,7 +63,7 @@ _DEFAULTS: dict[str, Any] = {
     "pod": 80.0, "pwall": 8.0, "sallow": 40.0,
     "support_cond": "pinfix",
     "ft": 0.008, "wa": 0.003, "temp_c": 20.0,
-    "brg": "UC210", "gbx": "auto",
+    "brg": "auto", "gbx": "auto",
     "bload": 0.0, "hangers": 0,
     "lam_factor": 1.0, "contAFact": False,
     "use_fill_coupling": False,
@@ -477,7 +477,7 @@ class InputSidebarPanel(QWidget):
 
         self._brg = QComboBox()
         self._brg.setFixedHeight(26)
-        self._brg.addItem(_DEFAULTS["brg"])
+        self._brg.addItem("Auto (VECTRIX™)", "auto")
         _make_searchable(self._brg)
         self._gbx = QComboBox()
         self._gbx.setFixedHeight(26)
@@ -676,11 +676,15 @@ class InputSidebarPanel(QWidget):
         brg_result = fetch_bearings()
         if not brg_result.get("error"):
             items = brg_result.get("items", [])
-            current = self._brg.currentText()
+            current = self._brg.currentData() or self._brg.currentText()
             self._brg.clear()
+            # Auto first — engine sizes the least-oversized adequate bearing.
+            self._brg.addItem("Auto (VECTRIX™)", "auto")
             for b in items:
                 self._brg.addItem(b.get("name", ""), b.get("name", ""))
-            idx = self._brg.findText(current)
+            idx = self._brg.findData(current)
+            if idx < 0:
+                idx = self._brg.findText(current)
             if idx >= 0:
                 self._brg.setCurrentIndex(idx)
 
@@ -850,7 +854,7 @@ class InputSidebarPanel(QWidget):
             "wa":               self._wa.value(),
             "temp_c":           self._temp_c.value(),
             # F
-            "brg":              self._brg.currentText(),
+            "brg":              self._brg.currentData() or self._brg.currentText(),
             "gbx":              self._gbx.currentData() or self._gbx.currentText(),
             "bload":            bload_raw if bload_raw > 0 else None,
             "hangers":          han_raw   if han_raw   > 0 else None,
