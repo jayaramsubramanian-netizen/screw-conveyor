@@ -20,8 +20,33 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
+def _ensure_columns():
+    """Add any model columns missing from existing tables.
+
+    create_all() never ALTERs an existing table, so a database created from an
+    older schema is missing newer columns (e.g. motors.rpm_60hz), which then
+    500s every query on that table. Add each missing column in place —
+    nullable, data preserved — so older DBs self-heal on startup."""
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    tables = set(insp.get_table_names())
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if table.name not in tables:
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have:
+                    continue
+                coltype = col.type.compile(dialect=engine.dialect)
+                conn.execute(text(
+                    f'ALTER TABLE "{table.name}" '
+                    f'ADD COLUMN "{col.name}" {coltype}'))
+
+
 def initialize_db():
     Base.metadata.create_all(bind=engine)
+    _ensure_columns()
 
     from ..models.tables import Material
 

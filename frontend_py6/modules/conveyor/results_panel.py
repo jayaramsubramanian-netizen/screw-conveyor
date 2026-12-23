@@ -220,6 +220,13 @@ class _Card(QFrame):
         self._body.setContentsMargins(0, 6, 0, 0)
         self._body.setSpacing(2)
         outer.addLayout(self._body)
+        # Widgets added before _mark_persistent() survive _clear_body()
+        # (e.g. a headline label or a bar created once in __init__). Everything
+        # added afterwards is dynamic and rebuilt each set_data().
+        self._persist_count = 0
+
+    def _mark_persistent(self) -> None:
+        self._persist_count = self._body.count()
 
     def _add(self, widget: QWidget) -> None:
         self._body.addWidget(widget)
@@ -234,13 +241,12 @@ class _Card(QFrame):
         self._add(_kv_row_badge(key, val, ok))
 
     def _clear_body(self) -> None:
-        """Remove EVERY widget from the body — rows, dividers and notes alike.
-
-        The old per-row clear only removed widgets tracked in self._rows, so
-        untracked dividers added each set_data() accumulated into a stack of
-        stray horizontal lines after repeated calculations."""
-        while self._body.count():
-            item = self._body.takeAt(0)
+        """Remove only the DYNAMIC widgets (rows, dividers, notes) added since
+        __init__, preserving any persistent widgets (headline/bar) so their
+        stored references stay valid. Untracked dividers that previously
+        accumulated into stray lines are cleared here too."""
+        while self._body.count() > self._persist_count:
+            item = self._body.takeAt(self._body.count() - 1)
             w = item.widget() if item is not None else None
             if w is not None:
                 w.setParent(None)   # detach visually now, not at deleteLater
@@ -410,6 +416,7 @@ class CapacityCard(_Card):
         self._qt_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._body.addWidget(self._qt_lbl)
         self._body.addWidget(_divider())
+        self._mark_persistent()   # headline + divider survive _clear_body()
         # KV rows — placeholders, populated in set_data
         self._rows: dict[str, QWidget] = {}
         for key in ("Required", "Volumetric", "Fill fraction",
@@ -485,6 +492,7 @@ class PowerCard(_Card):
         self._bar = _PowerBar()
         self._body.addWidget(self._bar)
         self._body.addWidget(_divider())
+        self._mark_persistent()   # bar + divider survive _clear_body()
         self._rows: dict[str, QWidget] = {}
         for key in ("Pe friction", "Pm material", "Pi incline",
                     "Pf losses", "Ps shaft", "Pt installed", "Motor"):
@@ -742,6 +750,7 @@ class EfficiencyCard(_Card):
         self._gauge.setFixedHeight(80)
         self._body.addWidget(self._gauge)
         self._body.addWidget(_divider())
+        self._mark_persistent()   # gauge + divider survive _clear_body()
         self._rows: dict[str, QWidget] = {}
 
     def set_data(self, r: dict) -> None:

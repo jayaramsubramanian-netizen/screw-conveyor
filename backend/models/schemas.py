@@ -162,6 +162,32 @@ class MaterialOut(BaseModel):
     app:            Optional[List[str]]
     custom:         bool = False
 
+    @validator("app", pre=True, allow_reuse=True)
+    def _coerce_app(cls, v):
+        """Accept a stored 'app' that is a real list OR a stringified one
+        (e.g. "['conv', 'cool']" left by an older copy before the fix), so a
+        single bad row can't 500 the whole materials list."""
+        if v is None or isinstance(v, list):
+            return v
+        if isinstance(v, str):
+            s = v.strip()
+            if not s:
+                return []
+            import ast
+            import json
+            for parse in (json.loads, ast.literal_eval):
+                try:
+                    out = parse(s)
+                    if isinstance(out, list):
+                        return [str(x) for x in out]
+                    if isinstance(out, str):
+                        return [out]
+                except Exception:
+                    pass
+            return [p.strip().strip("'\"") for p in s.strip("[]{}").split(",")
+                    if p.strip()]
+        return v
+
     class Config:
         from_attributes = True
 
