@@ -201,12 +201,18 @@ class ScrewViz2D(QWidget):
         self._rev_count = 0
         self._particles: list[dict] = []
         self._n_particles = 18
+        self._shaft_od = 0.05        # screw shaft OD [m] (for the radial section)
+        self._abr = "Medium"
+        # Discrete-element granular sims (built in set_data); None until data.
+        self._dem_axial = None
+        self._dem_cross = None
 
         self._timer = QTimer(self)
         self._timer.setInterval(self._TICK_MS)
         self._timer.timeout.connect(self._on_tick)
 
         self._init_particles()
+        self._build_dem()
         self._build_ui()
 
     # ── UI construction ───────────────────────────────────────────────────
@@ -428,19 +434,39 @@ class ScrewViz2D(QWidget):
             self._rev_count += 1
         self._phase = new_phase
 
-        for p in self._particles:
-            nx = p["x"] + v_ax * dt * p["jit"]
-            if nx > self._L * 1.05:
-                nx = -0.05 * self._L
-            p["x"] = nx
-            p["ang"] = p["ang"] + rad_s * dt * (0.4 + p["r"] * 0.6)
-            r_new = 0.08 + abs(math.sin(p["ang"] * 1.3 + self._phase * 0.5)) * 0.72
-            p["r"] = min(0.92, max(0.08, r_new))
+        # Advance the granular sim for the active view (PBD is stable; cap the
+        # per-tick step and sub-step when the user speeds the animation up).
+        sim = self._dem_cross if self._view == "cross" else self._dem_axial
+        if sim is not None:
+            remaining = dt
+            while remaining > 1e-4:
+                h = min(0.033, remaining)
+                sim.step(h)
+                remaining -= h
 
         telemetry = f"N={self._N:.0f} rpm · v={v_ax:.3f} m/s · {self._speed:g}× speed"
         self._telemetry_lbl.setText(telemetry)
 
         self._canvas.update()
+
+    def _build_dem(self) -> None:
+        """(Re)build the granular sims from the current geometry."""
+        try:
+            from modules.conveyor.dem import RadialDEM, AxialDEM
+        except Exception:
+            self._dem_axial = self._dem_cross = None
+            return
+        rad_s = (self._N / 60.0) * 2 * math.pi
+        v_ax = self._v_axial if self._v_axial > 0 else (self._P_eff * self._N / 60.0) * 0.85
+        try:
+            self._dem_cross = RadialDEM(
+                R=self._D / 2.0, r_shaft=self._shaft_od / 2.0,
+                fill=self._fill, omega=rad_s, abr=self._abr, n=200)
+            self._dem_axial = AxialDEM(
+                Lx=max(self._L, 0.5), Dy=self._D, fill=self._fill,
+                pitch=self._P_eff, v_ax=v_ax, abr=self._abr, n=160)
+        except Exception:
+            self._dem_axial = self._dem_cross = None
 
     def _init_particles(self) -> None:
         import random
@@ -481,7 +507,13 @@ class ScrewViz2D(QWidget):
         wear = result.get("wear", {}) or {}
         self._hardface_mm = float(wear.get("thick_mm", 0.0) or 0.0)
 
+        tor = result.get("tor", {}) or {}
+        od_mm = tor.get("eff_od_mm")
+        self._shaft_od = (float(od_mm) / 1000.0) if od_mm else max(0.03, self._D * 0.12)
+        self._abr = (result.get("mat", {}) or {}).get("abr", "Medium")
+
         self._init_particles()
+        self._build_dem()
         self._canvas.update()
 
     # ══════════════════════════════════════════════════════════════════
@@ -591,22 +623,23 @@ class ScrewViz2D(QWidget):
                 p.drawText(QRectF(bx0, bY + 1, bw, 10),
                            Qt.AlignmentFlag.AlignHCenter, "REV")
 
-        # Animated particles (clipped to trough)
+        # Granular bed — real 2D DEM particles mapped into the trough.
         p.save()
         p.setClipRect(QRectF(PL, tY, iW, D_px))
-        for particle in self._particles:
-            if particle["x"] < 0 or particle["x"] > self._L:
-                continue
-            px = xfrac(particle["x"])
-            fill_band = D_px * self._fill
-            y_center = bY - fill_band * 0.5
-            y_spread = fill_band * 0.40
-            y_off = math.sin(particle["ang"] + self._phase * 0.5) * y_spread * particle["r"]
-            py = y_center + y_off
-            p.setPen(Qt.PenStyle.NoPen)
-            pc = QColor(_FLIGHT_COLOR); pc.setAlphaF(0.88)
+        sim = self._dem_axial
+        if sim is not None and len(sim.pos):
+            sx = iW / max(sim.Lx, 1e-6)
+            sy = D_px / max(sim.Dy, 1e-6)
+            rscale = 0.5 * (sx + sy)
+            pc = QColor(_FLIGHT_COLOR); pc.setAlphaF(0.90)
+            edge = QColor("#9a5a22")
+            p.setPen(QPen(edge, 0.5))
             p.setBrush(QBrush(pc))
-            p.drawEllipse(QPointF(px, py), particle["sz"], particle["sz"])
+            for (gx, gy), gr in zip(sim.pos, sim.rad):
+                px = PL + gx * sx
+                py = bY - gy * sy
+                rr = max(1.5, gr * rscale)
+                p.drawEllipse(QPointF(px, py), rr, rr)
         p.restore()
 
         # Hanger bearing markers
@@ -749,7 +782,7 @@ class ScrewViz2D(QWidget):
         fill_angle_deg = min(180.0, self._fill * 1.4 * 180.0)
         start_deg = 90 - fill_angle_deg / 2
         pie_rect = QRectF(cx - R, cy - R, 2 * R, 2 * R)
-        fcol = QColor(_FLIGHT_COLOR); fcol.setAlphaF(0.70)
+        fcol = QColor(_FLIGHT_COLOR); fcol.setAlphaF(0.16)   # faint fill-zone guide
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(fcol))
         # Qt angles: 0 = 3 o'clock, positive = counter-clockwise, in 1/16 deg
@@ -798,17 +831,25 @@ class ScrewViz2D(QWidget):
         ey = cy + r_shaft * math.sin(self._phase)
         p.drawLine(QPointF(cx, cy), QPointF(ex, ey))
 
-        # Static particle dots within fill arc (simple decorative fill)
-        for i in range(10):
-            frac = i / 9
-            ang = math.radians(start_deg) + math.radians(fill_angle_deg) * frac
-            rad = r_shaft + (R - r_shaft) * 0.4
-            dx = cx + rad * math.cos(ang)
-            dy = cy + rad * math.sin(ang)
-            sz = 2 + (i % 3)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(QColor(_FLIGHT_COLOR)))
-            p.drawEllipse(QPointF(dx, dy), sz, sz)
+        # Granular bed — real 2D DEM cross-section (settles + tumbles with the
+        # rotating flight), clipped to the bore.
+        sim = self._dem_cross
+        if sim is not None and len(sim.pos):
+            p.save()
+            clip = QPainterPath()
+            clip.addEllipse(QPointF(cx, cy), R, R)
+            p.setClipPath(clip)
+            scale = R / max(sim.R, 1e-6)
+            pc = QColor(_FLIGHT_COLOR); pc.setAlphaF(0.92)
+            edge = QColor("#9a5a22")
+            p.setPen(QPen(edge, 0.5))
+            p.setBrush(QBrush(pc))
+            for (gx, gy), gr in zip(sim.pos, sim.rad):
+                dx = cx + gx * scale
+                dy = cy - gy * scale            # screen y is inverted
+                rr = max(1.5, gr * scale)
+                p.drawEllipse(QPointF(dx, dy), rr, rr)
+            p.restore()
 
         # Flow regime badge (bottom-left)
         Fr = (2 * math.pi * self._N / 60) ** 2 * (self._D / 2) / 9.81 if self._N > 0 else 0.0
