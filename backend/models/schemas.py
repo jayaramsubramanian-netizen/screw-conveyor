@@ -21,6 +21,7 @@ class EngineInput(BaseModel):
     P:              float = Field(0.3,  ge=0.05, le=2.0,   description="Body pitch [m]")
     ang:            float = Field(0.0,  ge=-20,  le=45,    description="Inclination angle [°]")
     radial_clear_mm: float = Field(6.0, ge=1.0,  le=50.0,  description="Radial clearance screw↔trough [mm]; caps allowable deflection")
+    stub_journal_mm: Optional[float] = Field(None, description="Designer override for the stub-shaft journal Ø [mm]; stepped between the calc minimum and the pipe bore. None = auto (minimum).")
 
     # Process
     mat:            str   = Field("Cement", description="Material name (must exist in DB)")

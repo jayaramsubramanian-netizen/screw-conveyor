@@ -22,8 +22,9 @@ from typing import Optional, Any, TypeVar
 
 from PySide6.QtWidgets import (
     QWidget, QFrame, QLabel, QVBoxLayout, QHBoxLayout, QGridLayout, QScrollArea,
+    QComboBox,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 
 from core.theme import (
     BG, PANEL, PANEL2, BORDER, TEXT, TEXT3, MUTED,
@@ -102,8 +103,13 @@ class _Card(QFrame):
 class StubShaftPanel(QScrollArea):
     """Stub-shaft design + bearing bore-fit resolution."""
 
+    #: emitted when the designer steps the journal Ø (mm) — the workspace
+    #: re-runs the calculation with this as the stub_journal_mm override.
+    journal_changed = Signal(float)
+
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
+        self._journal_combo: Optional[QComboBox] = None
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setStyleSheet(f"QScrollArea {{ background: {BG}; border: none; }}")
@@ -194,10 +200,42 @@ class StubShaftPanel(QScrollArea):
             intro.setStyleSheet(f"color: {TEXT3}; font-size: 16px; border: none;")
             d.add(intro)
             d.add(QLabel(" "))
-            r1 = d.add(_Row("Journal Ø (bearing seat)"))
-            r1.set(f"{_f(stub.get('journal_mm'),0)} mm", TEAL)
-            r2 = d.add(_Row("  sized for startup torque"))
-            r2.set(f"req {_f(stub.get('journal_req_mm'),1)} mm → std")
+            # Journal Ø — stepable from the calc minimum up to the pipe bore.
+            options = stub.get("journal_options") or []
+            jrow = QWidget(); jl = QHBoxLayout(jrow)
+            jl.setContentsMargins(0, 0, 0, 0); jl.setSpacing(8)
+            jlbl = QLabel("Journal Ø (bearing seat)")
+            jlbl.setStyleSheet(f"color: {TEXT3}; font-size: 16px; border: none;")
+            jl.addWidget(jlbl); jl.addStretch()
+            if len(options) > 1:
+                combo = QComboBox()
+                combo.setStyleSheet(
+                    f"QComboBox {{ background: {PANEL2}; color: {TEAL}; "
+                    f"border: 1px solid {BORDER}; border-radius: 4px; "
+                    f"padding: 2px 8px; font-size: 15px; font-weight: 700; }}"
+                    f"QComboBox QAbstractItemView {{ background: {PANEL2}; "
+                    f"color: {TEXT}; selection-background-color: {ACCENT}; }}")
+                cur = stub.get("journal_mm")
+                for s in options:
+                    combo.addItem(f"{s:g} mm", float(s))
+                i = combo.findData(float(cur)) if cur is not None else 0
+                combo.blockSignals(True)
+                combo.setCurrentIndex(i if i >= 0 else 0)
+                combo.blockSignals(False)
+                combo.currentIndexChanged.connect(
+                    lambda _i, c=combo: self.journal_changed.emit(float(c.currentData())))
+                self._journal_combo = combo
+                jl.addWidget(combo)
+            else:
+                v = QLabel(f"{_f(stub.get('journal_mm'),0)} mm")
+                v.setStyleSheet(f"color: {TEAL}; font-size: 16px; font-weight: 700; "
+                                f"font-family: 'Consolas', monospace; border: none;")
+                jl.addWidget(v)
+            d.add(jrow)
+            r2 = d.add(_Row("  range (min → pipe bore)"))
+            r2.set(f"{_f(stub.get('journal_min_mm'),0)} → "
+                   f"{_f(stub.get('journal_max_mm'),0)} mm  "
+                   f"(req {_f(stub.get('journal_req_mm'),1)})")
             r3 = d.add(_Row("  journal stress"))
             r3.set(f"{_f(stub.get('journal_tau_mpa'),1)} MPa")
             r4 = d.add(_Row("Step-up Ø (to pipe joint)"))

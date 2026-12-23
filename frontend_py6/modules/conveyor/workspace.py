@@ -199,6 +199,7 @@ class ConveyorWorkspace(ModuleWorkspace):
             elif t["id"] == "stub":
                 stub = StubShaftPanel()
                 self._stub_panel = stub
+                stub.journal_changed.connect(self._on_stub_journal)
                 self._tab_stack.addWidget(stub)
             elif t["id"] == "drive":
                 drive = DrivePanel()
@@ -287,6 +288,13 @@ class ConveyorWorkspace(ModuleWorkspace):
         self.run_calculation(self._sidebar.get_payload())
 
     # ── calculation ───────────────────────────────────────────────────────
+
+    def _on_stub_journal(self, mm: float) -> None:
+        """Designer stepped the stub-shaft journal Ø — re-run with the override
+        (a smaller journal lets a smaller bearing fit the seat)."""
+        base = dict(self._last_payload or self._sidebar.get_payload())
+        base["stub_journal_mm"] = float(mm)
+        self.run_calculation(base)
 
     def run_calculation(self, payload: Optional[dict] = None) -> None:
         if payload is None:

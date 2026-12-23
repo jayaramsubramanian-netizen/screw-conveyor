@@ -1388,18 +1388,30 @@ def calc_engine(inp: dict, mat: dict, brg: dict, gbx: dict, lam_factor: float = 
     stub_shaft = None
     if sh_id_m > 0:
         journal_req_mm = req_shaft_dia(Ts, tau_allow) * 1000.0
-        journal_mm = next((s for s in SHAFT_STD_MM if s >= journal_req_mm),
-                          SHAFT_STD_MM[-1])
         pipe_id_mm = sh_id_m * 1000.0
-        # Step-up collar: next standard size ≥ the pipe bore, and never
-        # smaller than the journal itself.
-        step_up_mm = next((s for s in SHAFT_STD_MM if s >= pipe_id_mm),
-                          SHAFT_STD_MM[-1])
-        step_up_mm = max(step_up_mm, journal_mm)
+        # The journal can be turned anywhere from the calc minimum (torque-
+        # limited) up to the pipe bore it fits inside. Offer the standard sizes
+        # across that band so the designer can step it; default to the minimum.
+        j_min = next((s for s in SHAFT_STD_MM if s >= journal_req_mm),
+                     SHAFT_STD_MM[-1])
+        j_max = next((s for s in SHAFT_STD_MM if s >= pipe_id_mm),
+                     SHAFT_STD_MM[-1])
+        j_max = max(j_max, j_min)
+        options = [s for s in SHAFT_STD_MM if j_min <= s <= j_max]
+        chosen = inp.get("stub_journal_mm")
+        if chosen and options:
+            journal_mm = min(options, key=lambda s: abs(s - float(chosen)))
+        else:
+            journal_mm = j_min
+        # Step-up collar transitions the journal toward the pipe bore joint.
+        step_up_mm = max(j_max, journal_mm)
         _Wt_journal = shaft_wt_solid(journal_mm / 1000.0)
         stub_shaft = {
             "journal_mm": journal_mm,
             "journal_req_mm": round(journal_req_mm, 1),
+            "journal_min_mm": j_min,
+            "journal_max_mm": j_max,
+            "journal_options": options,
             "journal_tau_mpa": round(Ts / max(_Wt_journal, 1e-12) / 1e6, 1),
             "step_up_mm": step_up_mm,
             "pipe_id_mm": round(pipe_id_mm, 1),
