@@ -2470,6 +2470,28 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
           <div class="ew-row"><span class="ew-sym">0.70 factor</span><span class="ew-def">Conservative capacity penalty reflecting partial blockage and intermittent flow. A ❌ Critical warning is issued — design correction is mandatory.</span></div>
         </div>
       </div>
+
+      <div class="eq-block">
+        <div class="eq-label">4.5 — Discharge Outlet Spacing (CEMA Clear-Distance Rule)</div>
+        <p style="font-size:13px;color:var(--text-2);margin:6px 0 10px;">For multi-outlet troughs, the clear (edge-to-edge) distance between adjacent discharge outlets must be at least 1.5 × pitch, so the flights can re-establish full flow between openings. Each outlet is taken as a one-pitch opening, set between an inlet feed zone and an end clearance.</p>
+        <div class="eq-main" style="font-size:14px;"><span>gap<span class="eqsub">clear</span></span><span class="eqop">≥</span><span>1.5 · P</span></div>
+        <div class="eq-where">
+          <div class="ew-row"><span class="ew-sym">Outlet opening</span><span class="ew-def">≈ 1.0 · P (one pitch) per outlet</span></div>
+          <div class="ew-row"><span class="ew-sym">Inlet / end zones</span><span class="ew-def">Feed zone ≈ 1.5 · P at the inlet; end clearance ≈ 1.0 · P. Usable length = L − inlet − end.</span></div>
+          <div class="ew-row"><span class="ew-sym">Inspection doors</span><span class="ew-def">Default ≈ one per 2 m, kept within reach at ≤ 3 m spacing.</span></div>
+          <div class="ew-row"><span class="ew-sym">Check</span><span class="ew-def">If the required layout (n · P + (n−1) · 1.5 P) exceeds the usable length, or the computed clear gap falls below 1.5 P, a warning is issued — add length, reduce outlets, or shorten pitch.</span></div>
+        </div>
+      </div>
+
+      <div class="eq-block">
+        <div class="eq-label">4.6 — Reverse (Opposite-Hand) End Flights</div>
+        <p style="font-size:13px;color:var(--text-2);margin:6px 0 10px;">A short run of opposite-hand flighting at each end pushes material back from the end seals and bearings, preventing packing against them — required by some specs (e.g. coal and other cohesive duties). It is an end-zone geometry feature, not a capacity term.</p>
+        <div class="eq-main" style="font-size:14px;"><span>zone<span class="eqsub">rev</span></span><span class="eqop">=</span><span>min(1.5 · P, &nbsp; 0.25 · L)</span></div>
+        <div class="eq-where">
+          <div class="ew-row"><span class="ew-sym">zone<span style="font-size:10px;vertical-align:sub">rev</span></span><span class="ew-def">Length of the reverse-flight band at each end [m] — long enough to clear the seal/bearing, capped at a quarter of the conveyor length.</span></div>
+          <div class="ew-row"><span class="ew-sym">Use</span><span class="ew-def">Enabled per design (reverse_flights). Applied at both inlet and outlet ends; shown shaded in the axial view.</span></div>
+        </div>
+      </div>
     </div>
     <hr class="div">
 
