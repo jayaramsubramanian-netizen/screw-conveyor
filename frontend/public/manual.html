@@ -522,7 +522,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
     <div>
       <span class="brand-name">VECTRIX™</span>
       <span class="brand-sub">A Jayveecons Engineering Tool</span>
-      <span class="version-badge">Manual v1.0</span>
+      <span class="version-badge">Manual v1.1</span>
     </div>
   </div>
 
@@ -1103,12 +1103,12 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
     <div class="ip-box">
       <div class="ip-title">⚖️ &nbsp;Limitation of Liability</div>
       <p>Jayveecons (as developer and platform owner) and AkshayVipra El-Mec Pvt. Ltd. (as licensee) accept no liability for design decisions, engineering failures, or commercial losses arising from the use of VECTRIX™ outputs. This software is a preliminary design aid, not a substitute for qualified engineering judgement or detailed design verification.</p>
-      <p class="ip-tm">VECTRIX™ Manual v1.0 &nbsp;|&nbsp; © Developed &amp; owned by Jayveecons &nbsp;|&nbsp; Licensed to AkshayVipra El-Mec Pvt. Ltd.</p>
+      <p class="ip-tm">VECTRIX™ Manual v1.1 &nbsp;|&nbsp; © Developed &amp; owned by Jayveecons &nbsp;|&nbsp; Licensed to AkshayVipra El-Mec Pvt. Ltd.</p>
     </div>
   </div>
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 
@@ -1335,7 +1335,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -1762,7 +1762,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -2261,7 +2261,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -2427,6 +2427,19 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
           <div class="ew-row"><span class="ew-sym">Q<span style="font-size:10px;vertical-align:sub">v</span></span><span class="ew-def">Volumetric capacity [m³/h]. N · 60 converts rev/s to rev/min for hourly output.</span></div>
           <div class="ew-row"><span class="ew-sym">Q<span style="font-size:10px;vertical-align:sub">t</span></span><span class="ew-def">Mass capacity [t/h] = Q_v × ρ [t/m³]</span></div>
           <div class="ew-row"><span class="ew-sym">P<span style="font-size:10px;vertical-align:sub">eff</span></span><span class="ew-def">Effective pitch — weighted average for variable-pitch designs (see §4.2)</span></div>
+        </div>
+      </div>
+
+      <div class="eq-block" style="border-left:3px solid var(--blue);padding-left:14px;">
+        <div class="eq-label">4.1a — Geometric vs. Operating Capacity</div>
+        <p style="font-size:13px;color:var(--text-2);margin:6px 0 10px;">The reported capacity (Q<span style="font-size:10px;vertical-align:sub">t</span>, Q<span style="font-size:10px;vertical-align:sub">v</span>) is the <strong>geometric transport capacity</strong> at the CEMA reference condition (full-pitch P/D = 1.0, 100% conveying efficiency). The loading efficiency η<span style="font-size:10px;vertical-align:sub">L</span> is applied to <strong>power</strong>, not to the reported capacity, so the mass and volumetric figures reconcile exactly (Q<span style="font-size:10px;vertical-align:sub">t</span> = Q<span style="font-size:10px;vertical-align:sub">v</span> · ρ). A separate operating volume Q<span style="font-size:10px;vertical-align:sub">v,oper</span> reports the realistic delivered flow with η<span style="font-size:10px;vertical-align:sub">L</span> applied.</p>
+        <div class="eq-main" style="font-size:14px;"><span class="eqv">η<span class="eqsub">L</span></span><span class="eqop">=</span><span>η<span class="eqsub">base</span> · η<span class="eqsub">speed</span> · η<span class="eqsub">angle</span> · η<span class="eqsub">fill</span></span></div>
+        <div class="eq-where">
+          <div class="ew-row"><span class="ew-sym">η<span style="font-size:10px;vertical-align:sub">base</span></span><span class="ew-def">0.92 (U-trough) | 0.82 (pipe) — baseline loading efficiency</span></div>
+          <div class="ew-row"><span class="ew-sym">η<span style="font-size:10px;vertical-align:sub">speed</span></span><span class="ew-def">Derate above 3 m/s tip speed: 1 − 0.04·(v_tip − 3), floored at 0.80</span></div>
+          <div class="ew-row"><span class="ew-sym">η<span style="font-size:10px;vertical-align:sub">angle</span></span><span class="ew-def">Derate above 20° incline: 1 − 0.006·(θ − 20), floored at 0.82</span></div>
+          <div class="ew-row"><span class="ew-sym">η<span style="font-size:10px;vertical-align:sub">fill</span></span><span class="ew-def">Fill effect: 0.85 + 0.30·φ_active, capped at 1.0</span></div>
+          <div class="ew-row"><span class="ew-sym">Q<span style="font-size:10px;vertical-align:sub">v,oper</span></span><span class="ew-def">Operating volumetric flow with η_L and an 0.88 pipe derate applied — the realistic delivered volume, reported separately from the geometric Q_v.</span></div>
         </div>
       </div>
 
@@ -2655,6 +2668,18 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
         </tbody>
       </table>
       <div class="note-box"><strong>Design Criterion:</strong> τ_calculated ≤ τ_allow. VECTRIX™ rounds the calculated d_req up to the next standard ISO shaft diameter (25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100 mm...). A ❌ Critical warning is issued if the required diameter exceeds the selected shaft.</div>
+
+      <div class="eq-block">
+        <div class="eq-label">2.4 — Stub Shaft and Journal (Hollow / Pipe Screw Shafts)</div>
+        <p style="font-size:13px;color:var(--text-2);margin:6px 0 10px;">A hollow pipe screw shaft cannot be gripped directly by the drive, tail, and hanger bearings. A short solid stub shaft is fitted into each end and turned down to a bearing journal. The journal diameter is torque-sized at the minimum and may be stepped up toward the pipe bore for a stiffer fit.</p>
+        <div class="eq-main"><span class="eqv">d<span class="eqsub">journal,min</span></span><span class="eqop">=</span><span>(16 · T<span class="eqsub">startup</span> / (π · τ<span class="eqsub">allow</span>))<span class="eqsup">1/3</span></span></div>
+        <div class="eq-where">
+          <div class="ew-row"><span class="ew-sym">d<span style="font-size:10px;vertical-align:sub">journal,min</span></span><span class="ew-def">Minimum journal Ø — torque-limited, rounded up to the next standard shaft size</span></div>
+          <div class="ew-row"><span class="ew-sym">d<span style="font-size:10px;vertical-align:sub">journal,max</span></span><span class="ew-def">Pipe bore (d_i) — the largest the stub can be turned to while still fitting inside the hollow shaft</span></div>
+          <div class="ew-row"><span class="ew-sym">Selection</span><span class="ew-def">Every standard size between the minimum and the pipe bore is offered so the designer can step the journal up; default = minimum. A step-up collar transitions the journal toward the pipe-bore joint.</span></div>
+          <div class="ew-row"><span class="ew-sym">Link</span><span class="ew-def">The chosen journal Ø becomes the bearing mounting diameter — the bearing bore must accept it (see Bearing §5.3).</span></div>
+        </div>
+      </div>
     </div>
     <hr class="div">
 
@@ -2688,6 +2713,17 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
           <div class="ew-row"><span class="ew-sym">L/300</span><span class="ew-def">Structural stiffness criterion — prevents excessive shaft bow under continuous load</span></div>
           <div class="ew-row"><span class="ew-sym">D/8</span><span class="ew-def">Clearance criterion — limits flight tip-to-trough contact risk (radial clearance typically D/40 to D/60)</span></div>
           <div class="ew-row"><span class="ew-sym">Advisory</span><span class="ew-def">VECTRIX™ checks L/D ratio — L/D &gt; 40 issues an advisory to add a hanger bearing. L/D &gt; 50 is flagged ❌ Critical.</span></div>
+        </div>
+      </div>
+
+      <div class="eq-block">
+        <div class="eq-label">3.4 — Hanger / Support Spacing</div>
+        <p style="font-size:13px;color:var(--text-2);margin:6px 0 10px;">Intermediate hanger bearings and trough supports are placed so each span stays within both a deflection limit and a practical maximum. The deflection-limited span is solved from the support beam under the total distributed load at δ ≤ span / 360:</p>
+        <div class="eq-main" style="font-size:14px;"><span class="eqv">span<span class="eqsub">defl</span></span><span class="eqop">=</span><span>(384 · E · I / (5 · w · 360))<span class="eqsup">1/3</span></span></div>
+        <div class="eq-main" style="font-size:13px;margin-top:6px;"><span class="eqv">span<span class="eqsub">max</span></span><span class="eqop">=</span><span>min(3 m, span<span class="eqsub">defl</span>)</span><span class="eqop">→</span><span>n<span class="eqsub">supports</span> = ⌈L / span<span class="eqsub">max</span>⌉ + 1</span></div>
+        <div class="eq-where">
+          <div class="ew-row"><span class="ew-sym">3 m</span><span class="ew-def">Practical maximum span between supports regardless of stiffness (handling, alignment, standard section length)</span></div>
+          <div class="ew-row"><span class="ew-sym">Governed by</span><span class="ew-def">"deflection" when span_defl &lt; 3 m, otherwise "section length". Shortening the span this way also raises the shaft critical speed (N_c ∝ 1/L², §4).</span></div>
         </div>
       </div>
     </div>
@@ -2759,6 +2795,18 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
       </div>
 
       <div class="note-box"><strong>Design Requirement:</strong> L10 ≥ 20,000 hours for standard industrial service. VECTRIX™ issues a ⚠️ Warning below 20,000 h and a ❌ Critical below 10,000 h. For continuous 24 h/day operation at 365 days/year, 20,000 h ≈ 2.3 years between scheduled overhauls — which is the typical maintenance cycle for process industry conveyors.</div>
+
+      <div class="eq-block">
+        <div class="eq-label">5.3 — Bore Fit and Automatic Selection</div>
+        <p style="font-size:13px;color:var(--text-2);margin:6px 0 10px;">A bearing must physically accept the shaft that mounts in it, not merely carry the load. The mounting diameter d<span style="font-size:10px;vertical-align:sub">mount</span> is the stub journal (hollow shaft, §2.4) or the solid screw-shaft OD. The bearing is adequate only when BOTH life and bore fit are satisfied:</p>
+        <div class="eq-main" style="font-size:14px;"><span>ok</span><span class="eqop">=</span><span>(L<span class="eqsub">10</span> ≥ L<span class="eqsub">10,target</span>)</span>&nbsp;<span class="eqop">AND</span>&nbsp;<span>(d<span class="eqsub">bore</span> ≥ d<span class="eqsub">mount</span>)</span></div>
+        <div class="eq-main" style="font-size:13px;margin-top:6px;"><span class="eqv">C<span class="eqsub">req</span></span><span class="eqop">=</span><span>P<span class="eqsub">brg</span> · (L<span class="eqsub">10,target</span> · 60 · N / 10⁶)<span class="eqsup">1/p</span></span></div>
+        <div class="eq-where">
+          <div class="ew-row"><span class="ew-sym">Auto mode</span><span class="ew-def">When no bearing is chosen, the engine selects the LEAST-oversized adequate bearing — the smallest dynamic rating C that meets C_req AND whose bore accepts the shaft seat. Ordering by C (not by bore) avoids picking a seat-fitting bearing whose load rating is far above the duty.</span></div>
+          <div class="ew-row"><span class="ew-sym">L<span style="font-size:10px;vertical-align:sub">10,target</span></span><span class="ew-def">Duty-based: 20,000 h (≤ 8 h/day) | 40,000 h (≤ 16 h/day) | 60,000 h (24 h/day)</span></div>
+          <div class="ew-row"><span class="ew-sym">Note</span><span class="ew-def">A bearing that carries the load but is too small for the shaft seat is rejected and a correctly-sized one is recommended — bore fit alone can govern on large hollow-shaft screws.</span></div>
+        </div>
+      </div>
     </div>
     <hr class="div">
 
@@ -2917,6 +2965,17 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
           <tr><td>Helical-Bevel (HB)</td><td class="tc mono">94–96</td><td class="tc mono">5:1 – 630:1</td><td>Preferred for screw conveyor end-drives — 90° output</td></tr>
         </tbody>
       </table>
+
+      <div class="eq-block">
+        <div class="eq-label">4.4 — Automatic Gearbox Selection</div>
+        <p style="font-size:13px;color:var(--text-2);margin:6px 0 10px;">When no gearbox is chosen, the engine sizes it to the duty: the smallest catalogue unit whose rated torque, derated by the service factor, still covers the startup torque — the same test the manual drive checks apply.</p>
+        <div class="eq-main"><span class="eqv">T<span class="eqsub">n</span></span><span class="eqop">≥</span><span>T<span class="eqsub">s</span> · SF</span></div>
+        <div class="eq-where">
+          <div class="ew-row"><span class="ew-sym">T<span style="font-size:10px;vertical-align:sub">n</span></span><span class="ew-def">Catalogue nominal rated torque [Nm]</span></div>
+          <div class="ew-row"><span class="ew-sym">T<span style="font-size:10px;vertical-align:sub">s</span></span><span class="ew-def">Startup torque [Nm] — the governing load case (T_running · f_startup)</span></div>
+          <div class="ew-row"><span class="ew-sym">Preference</span><span class="ew-def">Among torque-adequate units, the smallest whose reduction range also covers the required reduction i = N_motor / N_screw is preferred. If nothing is large enough, the largest available unit is returned with a warning.</span></div>
+        </div>
+      </div>
     </div>
     <hr class="div">
 
@@ -3455,7 +3514,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -3927,7 +3986,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -4225,7 +4284,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -4581,7 +4640,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -4778,7 +4837,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -4995,7 +5054,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -5181,7 +5240,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -5446,7 +5505,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
 
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -5631,7 +5690,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
   </div>
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -5801,7 +5860,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
   </div>
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
@@ -6544,7 +6603,7 @@ hr.div{border:none;border-top:1px solid var(--border);margin:32px 0;}
   </div>
 
   <div class="page-footer">
-    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.0</span>
+    <span class="pf-left">VECTRIX™ Engineering Platform — Manual v1.1</span>
     <span class="pf-right">VECTRIX™ © JAYVEECONS · Licensed to AkshayVipra El-Mec Pvt. Ltd. for the Vectomec Line</span>
   </div>
 </div><!-- /page-inner -->
