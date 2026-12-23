@@ -421,8 +421,9 @@ def list_materials(
 @router.get("/materials/categories", tags=["Database"])
 def material_categories(db: Session = Depends(get_db)):
     """Distinct categories for filter dropdowns."""
-    from sqlalchemy import distinct
-    cats = db.query(distinct(Material.category)).filter(Material.category.isnot(None)).all()
+    cats = (db.query(Material.category)
+              .filter(Material.category.isnot(None))
+              .distinct().all())
     return sorted([c[0] for c in cats])
 
 
