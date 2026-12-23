@@ -60,9 +60,11 @@ from modules.base import ModuleWorkspace, ModuleMeta, TabSpec
 from modules.process.common import Field, Divider, RunBtn, ErrorBanner, fmt
 
 
-# Diameter / length option sets — DA and LA in the .tsx
-_DA = [100, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800]
-_LA = [3, 5, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50]
+# Diameter / length option sets — DA and LA in the .tsx. Span the engine's full
+# accepted range (D ≤ 1200 mm, L ≤ 100 m) so large/long designs are selectable.
+_DA = [100, 150, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800,
+       900, 1000, 1100, 1200]
+_LA = [3, 5, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50, 60, 80, 100]
 
 _DEFAULT_DS = [150, 200, 250, 300, 400, 500]
 _DEFAULT_LS = [5, 10, 15, 20, 25, 30]

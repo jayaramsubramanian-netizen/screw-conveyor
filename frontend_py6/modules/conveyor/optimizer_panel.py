@@ -252,8 +252,17 @@ class _OptimizerWorker(QObject):
         self._emit_result(candidates, trials, len(seen))
 
     def _run_geometry_grid(self) -> None:
-        Ds = [0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60]
-        Ns = [20, 30, 40, 50, 60, 80, 100, 120]
+        # Standard screw diameters (m) and speeds spanning the engine's full
+        # accepted range, so the optimiser can reach large designs instead of
+        # topping out at 0.6 m / 120 rpm (which left high-throughput duties with
+        # NO feasible candidate). The current design's D and N are folded in so
+        # its own neighbourhood is always evaluated and comparable.
+        D0 = round(float(self._base.get("D", 0.3) or 0.3), 3)
+        N0 = int(round(float(self._base.get("N", 60) or 60)))
+        Ds = sorted(d for d in {0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50,
+                                0.60, 0.80, 1.00, 1.20, D0} if 0.05 <= d <= 1.2)
+        Ns = sorted(n for n in {10, 20, 30, 45, 60, 80, 100, 130, N0}
+                    if 5 <= n <= 300)
         PRs = [0.75, 0.875, 1.0, 1.125, 1.25]
         total = len(Ds) * len(Ns) * len(PRs)
         swept = 0

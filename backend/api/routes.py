@@ -345,9 +345,10 @@ def family(payload: FamilyInput, db: Session = Depends(get_db)):
         for L in payload.Ls:
             for N in Ns:
                 try:
-                    brg_row = db.query(Bearing).filter(Bearing.bore >= D * 200 * 0.18).order_by(Bearing.bore).first()
-                    brg = {k: getattr(brg_row, k) for k in ["name","C","C0","p","bore"]}
-                    # Let the engine size the gearbox to each design point's duty.
+                    # Let the engine size BOTH the bearing and the gearbox to
+                    # each design point's duty, so the L10 column reflects a
+                    # correctly-rated bearing rather than a bore-only guess.
+                    brg = {"auto": True}
                     gbx = {"auto": True}
 
                     inp = {

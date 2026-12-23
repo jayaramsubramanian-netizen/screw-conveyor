@@ -58,9 +58,12 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional, Sequence
 
 # Standard diameters (m) — the catalogue. Index into this, never interpolate.
-STD_DIAMETERS: list[float] = [0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.60]
+# Spans the engine's full accepted range so large/high-throughput duties have
+# feasible candidates (the old 0.20–0.60 list topped out at 600 mm).
+STD_DIAMETERS: list[float] = [0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50,
+                              0.60, 0.70, 0.80, 0.90, 1.00, 1.10, 1.20]
 
-N_BOUNDS = (20.0, 120.0)     # RPM
+N_BOUNDS = (10.0, 150.0)     # RPM
 PR_BOUNDS = (0.75, 1.25)     # pitch / diameter
 
 #: Objective extractors. Each returns a value to MINIMISE, so goals that are
